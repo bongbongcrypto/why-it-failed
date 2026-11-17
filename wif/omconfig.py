@@ -88,6 +88,33 @@ def add_blockchain(config: dict, rpc_url: str, chain_id: int) -> dict:
     return config
 
 
+def set_timeouts(config: dict, provider_seconds: int, turn_seconds: int) -> dict:
+    """Give a slow model room: every provider request timeout and the runtime turn limits.
+
+    The setup defaults (60 s per provider request, 90 s chat turn, 300 s brain turn) fit hosted
+    models; a small model on a 2-CPU runner reads a 6000-token prompt in about four minutes.
+    """
+
+    def walk(value, under_provider: bool) -> None:
+        if isinstance(value, dict):
+            if under_provider and "timeout_seconds" in value:
+                value["timeout_seconds"] = provider_seconds
+            for key, child in value.items():
+                walk(child, under_provider or key in ("providers", "provider_config_overrides"))
+        elif isinstance(value, list):
+            for child in value:
+                walk(child, under_provider)
+
+    walk(config, False)
+    for entry in (config.get("providers") or {}).values():
+        if isinstance(entry, dict):
+            entry["timeout_seconds"] = provider_seconds
+    runtime = config.setdefault("runtime", {})
+    runtime["brain_turn_timeout_seconds"] = turn_seconds
+    runtime["chat_turn_timeout_seconds"] = float(turn_seconds)
+    return config
+
+
 def redacted(config: dict) -> dict:
     """A copy safe to print: any inline key value is replaced."""
 
@@ -105,7 +132,7 @@ def redacted(config: dict) -> dict:
 
 
 def build(provider: str, model: str | None, out_dir: Path, rpc_url: str = CORTENSOR_RPC,
-          chain_id: int = CORTENSOR_CHAIN_ID) -> tuple[Path, dict[str, str]]:
+          chain_id: int = CORTENSOR_CHAIN_ID, model_timeout: int = 900) -> tuple[Path, dict[str, str]]:
     settings = provider_settings(provider, model)
     if settings["provider"] == "local":
         # The runner-local server ignores keys, but the OpenAI-compatible adapter wants a value.
@@ -115,6 +142,7 @@ def build(provider: str, model: str | None, out_dir: Path, rpc_url: str = CORTEN
     written = run_setup(settings, home)
     config = json.loads(written.read_text(encoding="utf-8"))
     config = add_blockchain(config, rpc_url, chain_id)
+    config = set_timeouts(config, provider_seconds=model_timeout, turn_seconds=model_timeout + 120)
     target = out_dir / "agents.json"
     target.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     os.chmod(target, 0o600)

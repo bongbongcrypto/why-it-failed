@@ -35,7 +35,7 @@ echo "${MODEL_SHA256}  model.gguf" | sha256sum -c -
 libdir=$(dirname "$server")
 LD_LIBRARY_PATH="$libdir:${LD_LIBRARY_PATH:-}" nohup "$server" \
   -m model.gguf --host 127.0.0.1 --port 8080 --alias local-model \
-  --ctx-size 20480 --threads "$(nproc)" --jinja \
+  --ctx-size 20480 --parallel 1 --threads "$(nproc)" --jinja \
   --chat-template-kwargs '{"enable_thinking":false}' \
   > server.log 2>&1 &
 echo $! > server.pid

@@ -60,7 +60,7 @@ def explain(args: argparse.Namespace) -> int:
     hashes = hashes[: args.max_failures]
     print(f"head {head}; {len(hashes)} failed transactions to explain; scan {scan}")
 
-    config_path, settings = omconfig.build(args.provider, args.model or None, work)
+    config_path, settings = omconfig.build(args.provider, args.model or None, work, model_timeout=int(args.model_timeout))
     from .agent import RuntimeGateway, model_turn
 
     gateway = RuntimeGateway(config_path)
