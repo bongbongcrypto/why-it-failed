@@ -15,12 +15,16 @@ import sys
 import zipfile
 
 RISKY = re.compile(
-    r"\b(subprocess|os\.system|os\.popen|os\.exec\w*|os\.spawn\w*|pty\.|shlex"
-    r"|socket|urllib|http\.client|httpx|requests|aiohttp|websocket|ftplib|smtplib"
-    r"|exec\(|eval\(|compile\(|__import__|importlib|runpy|marshal|pickle|dill|cloudpickle"
-    r"|ctypes|cffi|base64\.b64decode|codecs\.decode|zlib\.decompress|bytes\.fromhex"
-    r"|os\.environ|getenv|expanduser|Path\.home|atexit|sys\.modules|setattr\(sys|builtins"
-    r"|shutil\.rmtree|os\.remove|os\.unlink|chmod|tempfile)\b"
+    # substrings, so create_subprocess_exec, socketserver and http.server are caught too
+    r"subprocess|socket|webbrowser|http\.server|http\.client|urllib|urlopen|open_connection"
+    r"|\b(os\.system|os\.popen|os\.exec\w*|os\.spawn\w*|os\.fork|pty|shlex"
+    r"|httpx|requests|aiohttp|websockets?|ftplib|smtplib|telnetlib|paramiko"
+    r"|__import__|importlib|runpy|marshal|pickle|dill|cloudpickle|shelve"
+    r"|ctypes|cffi|base64|codecs\.decode|zlib\.decompress|bytes\.fromhex"
+    r"|os\.environ|getenv|expanduser|Path\.home|atexit|sys\.modules|builtins|globals|locals"
+    r"|shutil\.rmtree|os\.remove|os\.unlink|chmod|tempfile|threading|multiprocessing)\b"
+    # calls written with a bracket right after the name (a trailing \b would miss them)
+    r"|\b(exec|eval|compile|setattr|getattr)\s*\("
 )
 
 
