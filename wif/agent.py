@@ -46,7 +46,20 @@ Rules for the answer:
 - Do not change the cause class you are given. Do not write links, money amounts, or addresses that are not
   in the evidence. Do not say the cause is confirmed unless state_check is confirmed_at_block.
 - Describe the cause, not people: do not guess who runs an account and do not judge intent.
+
+Your final reply starts with { and ends with }.
 """
+
+FORMAT_INSTRUCTIONS = """You rewrite an answer about a failed transaction as one JSON object. Keep its meaning;
+add nothing. Reply with the JSON object only, starting with { and ending with }:
+{"summary": "...", "who": "sender|contract_admin|named_account|nobody|unknown", "who_address": "0x... or null", "what_to_do": "..."}
+summary and what_to_do: 10 to 600 characters each.
+"""
+
+FORMAT_NOTE = (
+    "The model's answer after its tool calls was prose; a second model turn without tools rewrote it as the "
+    "typed answer."
+)
 
 
 class RuntimeGateway:
@@ -186,15 +199,28 @@ def model_turn(
             session_id=session_id,
         ) as agent:
             result = agent.run(json.dumps(bundle, sort_keys=True), timeout_seconds=timeout_seconds)
-        answer = result.output
-        verdict_out = ModelVerdict(
-            summary=answer.summary,
-            who=answer.who,
-            who_address=answer.who_address,
-            what_to_do=answer.what_to_do,
-        )
+        verdict_out = _verdict(result.output)
     except AgentOutputValidationError as exc:
-        error = f"model output did not validate: {str(exc)[:200]}"
+        raw_text = str(getattr(exc, "raw_text", "") or "").strip()
+        print(f"first answer did not validate ({len(raw_text)} chars); running the format pass")
+        remaining = max(60.0, timeout_seconds - (time.monotonic() - started))
+        try:
+            if not raw_text:
+                raise exc
+            with Agent(
+                config_path=str(config_path),
+                instructions=FORMAT_INSTRUCTIONS,
+                tools=[],
+                output_type=answer_type,
+                session_id=f"{session_id}-format",
+            ) as formatter:
+                formatted = formatter.run(raw_text[:4000], timeout_seconds=remaining)
+            verdict_out = _verdict(formatted.output)
+            facts.notes.append(FORMAT_NOTE)
+        except AgentOutputValidationError as again:
+            error = f"model output did not validate: {str(again)[:200]}"
+        except Exception as again:  # noqa: BLE001
+            error = f"format pass failed: {type(again).__name__}: {str(again)[:200]}"
     except ProviderError as exc:
         error = f"provider error {getattr(exc, 'code', '')}: {str(getattr(exc, 'message', exc))[:200]}"
     except Exception as exc:  # noqa: BLE001 - a failed turn is reported, never hidden
@@ -213,6 +239,15 @@ def model_turn(
         if str(r.get("tool_name")) in ALLOWED_TOOLS
     ]
     return verdict_out, error, seconds, calls
+
+
+def _verdict(answer: Any) -> ModelVerdict:
+    return ModelVerdict(
+        summary=answer.summary,
+        who=answer.who,
+        who_address=answer.who_address,
+        what_to_do=answer.what_to_do,
+    )
 
 
 def _action_of(result: dict[str, Any]) -> str:
