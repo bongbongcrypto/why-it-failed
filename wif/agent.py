@@ -43,8 +43,9 @@ Rules for the answer:
 - who: one of sender, contract_admin, named_account, nobody, unknown. Use named_account only for an address
   that appears as an address argument of the call, and put that address in who_address.
 - what_to_do: one or two sentences, a concrete next step for that party.
-- Do not change the cause class you are given. Do not write links, money amounts, or addresses that are not
-  in the evidence. Do not say the cause is confirmed unless state_check is confirmed_at_block.
+- Do not change the cause class you are given. Do not write links or domain names, money or token amounts
+  (no number next to ETH, wei, gwei, COR, USDC, LAB or $), or addresses that are not in the evidence. Do not
+  write that anything confirms, verified or proves the cause unless state_check is confirmed_at_block.
 - Describe the cause, not people: do not guess who runs an account and do not judge intent.
 
 Your final reply starts with { and ends with }.

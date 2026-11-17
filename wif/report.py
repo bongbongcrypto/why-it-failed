@@ -201,10 +201,11 @@ _LINK = re.compile(
 )
 _MONEY = re.compile(
     r"\$\s?\d|\bUSD\b|\bdollars?\b"
-    r"|\d(\.\d+)?(e\d+)?\s*(eth|ether|wei|gwei|cor|usdc|usdt|dai|lab|tokens?)\b",
+    r"|\d(\.\d+)?(e\d+)?\s*(eth|ether|wei|gwei|cor|usdc|usdt|dai|lab)\b",
     re.IGNORECASE,
 )
-_CONFIRM = re.compile(r"\b(confirm\w*|verif(y|ied|ies|ying)|prov(e|es|ed|en|ing))\b", re.IGNORECASE)
+# Claim forms only: an instruction such as "verify the node is registered" is allowed.
+_CONFIRM = re.compile(r"\b(confirm(s|ed|ing)|verified|verifies|prove(s|n|d))\b", re.IGNORECASE)
 _NEGATION = re.compile(r"\b(not|cannot|can't|isn't|wasn't|no|never|without)\s+(\w+\s+)?$", re.IGNORECASE)
 
 

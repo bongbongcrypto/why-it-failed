@@ -98,10 +98,11 @@ it into the typed object once, and the report's `limits` say so. The answer is d
 
 - names an address that is not the sender, the target or an address argument of the call;
 - uses `named_account` for an address that is not an address argument;
-- says the cause is confirmed, verified or proven (not negated) when `state_check` is not
-  `confirmed_at_block`;
-- states a money amount (a `$` sum, USD, or a number next to a token unit such as ETH, wei, gwei, COR,
-  USDC, LAB, tokens), or contains a link (`http(s)://`, `www.`, a bare domain or `name.tld/path`);
+- claims the cause is confirmed, verified or proven (the forms confirms, confirmed, confirming,
+  verified, verifies, proves, proved, proven; not negated) when `state_check` is not
+  `confirmed_at_block` (an instruction such as "verify the node is registered" is allowed);
+- states a money amount (a `$` sum, USD, or a number next to a token unit: ETH, ether, wei, gwei, COR,
+  USDC, USDT, DAI, LAB; "0 tokens" is a count, not an amount), or contains a link (`http(s)://`, `www.`, a bare domain or `name.tld/path`);
 - is shorter than 10 or longer than 600 characters;
 - comes from a turn in which the model called any tool outside its allowlist (the run then also fails).
 
