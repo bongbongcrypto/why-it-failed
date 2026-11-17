@@ -200,6 +200,8 @@ def model_turn(
     except Exception as exc:  # noqa: BLE001 - a failed turn is reported, never hidden
         error = f"model turn failed: {type(exc).__name__}: {str(exc)[:200]}"
     seconds = time.monotonic() - started
+    for line in omtrace.describe(data_root, session_id):
+        print("trace", line)
     calls = [
         {
             "tool": str(r.get("tool_name")),

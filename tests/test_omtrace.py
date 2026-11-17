@@ -1,0 +1,48 @@
+"""Reading tool calls back from a session store shaped like OpenMinion's messages table."""
+
+import json
+import sqlite3
+import tempfile
+import unittest
+from pathlib import Path
+
+from wif import omtrace
+
+
+def store(root: Path) -> None:
+    connection = sqlite3.connect(root / "sessions.db")
+    connection.execute("CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, content TEXT, metadata_json TEXT)")
+    rows = [
+        ("wif-a", "user", "{}", "{}"),
+        ("wif-a", "assistant", "", json.dumps({"tool_results": json.dumps([
+            {"tool_name": "blockchain.inspect", "ok": True, "call_id": "c1", "arguments": {"action": "receipt"}},
+            {"tool_name": "fetch.url", "ok": True, "call_id": "c2"},
+        ])})),
+        ("wif-b", "assistant", "", json.dumps({"tool_results": [{"tool_name": "blockchain.debug", "ok": True, "call_id": "c3"}]})),
+    ]
+    connection.executemany("INSERT INTO messages (session_id, role, content, metadata_json) VALUES (?, ?, ?, ?)", rows)
+    connection.commit()
+    connection.close()
+
+
+class TraceTest(unittest.TestCase):
+    def test_tool_results_of_one_session_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store(root)
+            found = omtrace.tool_results(root, session_id="wif-a")
+            self.assertEqual([r["tool_name"] for r in found], ["blockchain.inspect"])
+            self.assertEqual([r["tool_name"] for r in omtrace.tool_results(root, session_id="wif-b")], ["blockchain.debug"])
+
+    def test_describe_shows_shape_not_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store(root)
+            lines = omtrace.describe(root, session_id="wif-a")
+            self.assertEqual(lines[0], "sessions.db messages rows=3 columns=['id', 'session_id', 'role', 'content', 'metadata_json']")
+            self.assertEqual(len(lines), 3)
+            self.assertIn("tools=['tool_results:blockchain.inspect', 'tool_results:fetch.url']", lines[2])
+
+
+if __name__ == "__main__":
+    unittest.main()
