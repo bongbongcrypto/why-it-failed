@@ -23,10 +23,12 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
           git init -q .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          git -c http.extraheader="AUTHORIZATION: basic ${auth}" fetch -q --depth 1 origin "$GITHUB_SHA"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}" \
+            git fetch -q --depth 1 origin "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
 
       - name: Unit tests (schema, calldata decoding, cause classifier, report)

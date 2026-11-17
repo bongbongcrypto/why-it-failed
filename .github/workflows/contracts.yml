@@ -1,16 +1,22 @@
 name: contracts
 
-# Tests for the Arbitrum Sepolia test contract. Runs only when contract files change, or by hand.
+# Tests for the Arbitrum Sepolia test contract and the deploy guard (on local anvil chains).
+# Runs only when those files change, or by hand.
 on:
   push:
     branches: [main]
     paths:
       - "contracts/**"
       - "ci/install-foundry.sh"
+      - "ci/deploy_guard.sh"
+      - "ci/test_deploy_guard.sh"
       - ".github/workflows/contracts.yml"
+      - ".github/workflows/deploy-testnet.yml"
   pull_request:
     paths:
       - "contracts/**"
+      - "ci/deploy_guard.sh"
+      - "ci/test_deploy_guard.sh"
   workflow_dispatch:
 
 permissions:
@@ -29,10 +35,12 @@ jobs:
         env:
           TOKEN: ${{ github.token }}
         run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
           git init -q .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          git -c http.extraheader="AUTHORIZATION: basic ${auth}" fetch -q --depth 1 origin "$GITHUB_SHA"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}" \
+            git fetch -q --depth 1 origin "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
 
       - name: Install Foundry and solc (checksum-verified)
@@ -54,3 +62,7 @@ jobs:
               errors = sorted(e["name"] for e in abi if e["type"] == "error")
               print(name, "errors:", errors)
           PY
+
+      - name: Deploy guard refuses a wrong, used or overfunded key (local anvil chains)
+        if: ${{ !cancelled() }}
+        run: bash ci/test_deploy_guard.sh

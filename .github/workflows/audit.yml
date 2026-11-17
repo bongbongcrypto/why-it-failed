@@ -1,0 +1,72 @@
+name: audit
+
+# Supply-chain and policy checks that need outside code, started by hand only. No secrets, no
+# environment. "wheels" prints the two same-organisation OpenMinion dependencies for a static read
+# (nothing from them is imported). "allowlist" installs pinned OpenMinion and checks that its
+# per-turn tool allowlist refuses tools outside it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit
+  cancel-in-progress: true
+
+jobs:
+  wheels:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch repository
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}" \
+            git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Download the two wheels and check them against the hash lock
+        run: |
+          mkdir -p "$RUNNER_TEMP/wheels"
+          cd "$RUNNER_TEMP/wheels"
+          curl -fsSL -o sophiagraph-0.0.12-py3-none-any.whl \
+            https://files.pythonhosted.org/packages/3d/b9/4e84a6b463a4b155f80919bec3bf40f439808f9833f30fb757770abda8a2/sophiagraph-0.0.12-py3-none-any.whl
+          curl -fsSL -o graphfakos-0.0.10-py3-none-any.whl \
+            https://files.pythonhosted.org/packages/d7/1e/9e67151b9b966670e4f724a668d48b4d96d6c941b5094095fb879f4d29c7/graphfakos-0.0.10-py3-none-any.whl
+          for name in sophiagraph graphfakos; do
+            want=$(grep -E "^${name}==" "$GITHUB_WORKSPACE/ci/openminion.lock.txt" | sed -E 's/.*sha256:([0-9a-f]{64}).*/\1/')
+            echo "${want}  $(ls ${name}-*.whl)" | sha256sum -c -
+          done
+
+      - name: Print the wheels for a static read
+        run: python3 ci/read_wheels.py "$RUNNER_TEMP"/wheels/*.whl
+
+  allowlist:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      OPENMINION_NO_UPDATE_CHECK: "1"
+    steps:
+      - name: Fetch repository
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}" \
+            git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Install pinned OpenMinion
+        run: bash ci/install-openminion.sh
+
+      - name: Tool allowlist refuses tools outside it
+        run: .venv/bin/python ci/allowlist_selftest.py

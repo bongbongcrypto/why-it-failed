@@ -2,6 +2,7 @@ name: explain
 
 # Turns real failed transactions on Cortensor Mainnet Full (chain 4485770) into typed reports
 # with pinned OpenMinion. Started by hand only; a schedule is added after the owner approves it.
+# Every input reaches the scripts through env:, never pasted into the script text.
 on:
   workflow_dispatch:
     inputs:
@@ -37,6 +38,10 @@ on:
         description: "Seconds for one model turn (the 2-CPU runner model needs about 2400)"
         type: string
         default: "2400"
+      no_model:
+        description: "Pipeline only, no model turn (checks the tools and the plumbing in a few minutes)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -53,15 +58,24 @@ jobs:
     env:
       OPENMINION_NO_UPDATE_CHECK: "1"
       PYTHONUNBUFFERED: "1"
+      PROVIDER: ${{ inputs.provider }}
+      LOCAL_MODEL: ${{ inputs.local_model }}
+      MODEL: ${{ inputs.model }}
+      MAX_FAILURES: ${{ inputs.max_failures }}
+      LOOKBACK_BLOCKS: ${{ inputs.lookback_blocks }}
+      MODEL_TIMEOUT: ${{ inputs.model_timeout }}
+      NO_MODEL: ${{ inputs.no_model }}
     steps:
       - name: Fetch repository
         env:
           TOKEN: ${{ github.token }}
         run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
           git init -q .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          git -c http.extraheader="AUTHORIZATION: basic ${auth}" fetch -q --depth 1 origin "$GITHUB_SHA"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}" \
+            git fetch -q --depth 1 origin "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
           git log -1 --format='%H %s'
 
@@ -69,34 +83,43 @@ jobs:
         run: bash ci/install-openminion.sh
 
       - name: Start runner-local model
-        if: inputs.provider == 'local'
-        run: bash ci/start-local-model.sh "${{ inputs.local_model }}"
+        if: inputs.provider == 'local' && !inputs.no_model
+        run: bash ci/start-local-model.sh "$LOCAL_MODEL"
 
+      # Only the chosen provider's key is given to the step; the others are empty.
       - name: Spike
         if: inputs.mode == 'spike'
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          CORTENSOR_API_KEY: ${{ secrets.CORTENSOR_API_KEY }}
-        run: .venv/bin/python ci/spike.py --provider "${{ inputs.provider }}" --model "${{ inputs.model }}"
+          GEMINI_API_KEY: ${{ inputs.provider == 'gemini' && secrets.GEMINI_API_KEY || '' }}
+          GROQ_API_KEY: ${{ inputs.provider == 'groq' && secrets.GROQ_API_KEY || '' }}
+          CORTENSOR_API_KEY: ${{ inputs.provider == 'cortensor-portal' && secrets.CORTENSOR_API_KEY || '' }}
+        run: .venv/bin/python ci/spike.py --provider "$PROVIDER" --model "$MODEL"
 
       - name: Explain failures
         if: inputs.mode == 'explain'
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          CORTENSOR_API_KEY: ${{ secrets.CORTENSOR_API_KEY }}
+          GEMINI_API_KEY: ${{ inputs.provider == 'gemini' && secrets.GEMINI_API_KEY || '' }}
+          GROQ_API_KEY: ${{ inputs.provider == 'groq' && secrets.GROQ_API_KEY || '' }}
+          CORTENSOR_API_KEY: ${{ inputs.provider == 'cortensor-portal' && secrets.CORTENSOR_API_KEY || '' }}
           INPUT_TX_HASHES: ${{ inputs.tx_hashes }}
-        run: >-
-          .venv/bin/python -m wif explain
-          --provider "${{ inputs.provider }}"
-          --model "${{ inputs.model || (inputs.provider == 'local' && 'local-model') || '' }}"
-          --model-label "${{ inputs.provider == 'local' && inputs.local_model || inputs.model }}"
-          --max-failures "${{ inputs.max_failures }}"
-          --lookback-blocks "${{ inputs.lookback_blocks }}"
-          --model-timeout "${{ inputs.model_timeout }}"
-          --out reports
+        run: |
+          model="$MODEL"
+          label="$MODEL"
+          if [ "$PROVIDER" = "local" ]; then
+            model="${MODEL:-local-model}"
+            label="$LOCAL_MODEL"
+          fi
+          args=(--provider "$PROVIDER" --model "$model" --model-label "$label"
+                --max-failures "$MAX_FAILURES" --lookback-blocks "$LOOKBACK_BLOCKS"
+                --model-timeout "$MODEL_TIMEOUT" --out reports)
+          if [ "$NO_MODEL" = "true" ]; then
+            args+=(--no-model)
+          else
+            # A run with a model is a kill-check run: it is red unless the kill check passes.
+            args+=(--require-model)
+          fi
+          .venv/bin/python -m wif explain "${args[@]}"
 
       - name: Local model server log
-        if: always() && inputs.provider == 'local'
+        if: always() && inputs.provider == 'local' && !inputs.no_model
         run: grep -E "launch_slot_|print_timing|cache|cancel|tool_choice" "${RUNNER_TEMP}/local-model/server.log" | grep -v "n_gen =" | tail -n 120 || true
