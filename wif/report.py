@@ -75,14 +75,20 @@ def _same_reason(a: str | None, b: str | None) -> bool:
 
 
 def state_check(simulations: list[Simulation], reference: str | None) -> str:
-    """Summarise the re-simulations against the failure's own revert reason."""
+    """Summarise the re-simulations against the failure's own revert reason.
+
+    A result at the block before the failure wins over one at ``latest``: if that state was there,
+    it says more about the failure than today's state does.
+    """
     if not simulations:
         return "not_attempted"
     at_block = [s for s in simulations if s.block != "latest"]
     latest = [s for s in simulations if s.block == "latest"]
     for sim in at_block:
-        if sim.outcome == "reverted" and _same_reason(sim.reason, reference):
-            return "confirmed_at_block"
+        if sim.outcome == "reverted":
+            return "confirmed_at_block" if _same_reason(sim.reason, reference) else "different_revert_at_block"
+        if sim.outcome == "succeeded":
+            return "succeeded_before_block"
     for sim in latest:
         if sim.outcome == "reverted":
             return "same_revert_at_latest" if _same_reason(sim.reason, reference) else "different_revert_at_latest"
@@ -99,13 +105,56 @@ def state_check(simulations: list[Simulation], reference: str | None) -> str:
 
 STATE_WORDING = {
     "confirmed_at_block": "Re-running the call on the state just before its block gave the same revert, which confirms the cause.",
-    "same_revert_at_latest": "The state at the failure's block is no longer kept by the public RPC. Re-running the call now gives the same revert, so the condition still holds today; that it was also the cause then is inferred from the matching revert text.",
-    "different_revert_at_latest": "The state at the failure's block is gone and re-running the call now fails for a different reason, so the original condition is not confirmed.",
-    "cleared_at_latest": "The state at the failure's block is gone and the same call would succeed now, so the condition has cleared.",
+    "different_revert_at_block": "Re-running the call on the state just before its block reverted with a different reason, so the recorded reason is not confirmed by the re-run.",
+    "succeeded_before_block": "Re-running the call on the state just before its block succeeded, so something inside its own block made it fail: most likely an earlier transaction in that block, or the new block's time or number. Which one is not shown, because the public RPC has no trace methods.",
+    "same_revert_at_latest": "Re-running the call now gives the same revert, so the condition still holds today; that it was also the cause then is inferred from the matching revert text.",
+    "different_revert_at_latest": "Re-running the call now fails for a different reason, so the original condition is not confirmed.",
+    "cleared_at_latest": "The same call would succeed now, so the condition has cleared.",
     "state_pruned": "The public RPC no longer keeps the state at the failure's block, and the call was not re-run now.",
     "rpc_unavailable": "The re-simulation could not run because the RPC call failed.",
     "not_attempted": "No re-simulation was attempted.",
 }
+
+_AT_BLOCK_FIRST = {
+    "state_missing": "The state at the failure's block is no longer kept by the public RPC.",
+    "rpc_error": "The re-simulation at the failure's block failed with an RPC error, so the state there was not read.",
+}
+
+
+def state_wording(simulations: list[Simulation], state: str) -> str:
+    """The plain sentence for a state-check outcome. For the outcomes decided at ``latest`` it first
+    says why the block itself gave no answer, from what the block simulation really returned."""
+    text = STATE_WORDING[state]
+    if state in ("same_revert_at_latest", "different_revert_at_latest", "cleared_at_latest"):
+        block_outcomes = [s.outcome for s in simulations if s.block != "latest"]
+        first = _AT_BLOCK_FIRST.get(block_outcomes[0] if block_outcomes else "", "")
+        text = f"{first} {text}".strip()
+    return text
+
+
+RACE_WHAT_TO_DO = (
+    "Nobody needs to act for this one failure: the call would have passed on the state before its block. "
+    "If it keeps happening, the sender's software should re-read the state right before sending."
+)
+
+
+def _clip(text: str | None, limit: int) -> str | None:
+    if text is None or len(text) <= limit:
+        return text
+    return text[: limit - 1] + "\u2026"
+
+
+_MD_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+!|~>])")
+
+
+def md(text: Any) -> str:
+    """Escape text that came from the chain before it is rendered as Markdown (step summary, page):
+    HTML is neutralised, Markdown syntax is escaped, line breaks become spaces, and ``://`` is broken
+    so no link is rendered."""
+    value = str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    value = _MD_SPECIAL.sub(r"\\\1", value)
+    value = re.sub(r"[\r\n]+", " ", value)
+    return value.replace("://", ":&#47;&#47;").replace("www.", "www&#46;")
 
 
 def _address_arguments(arguments: list[dict[str, Any]] | None) -> set[str]:
@@ -124,11 +173,11 @@ def check_model_claims(verdict: ModelVerdict, facts: Facts, state: str) -> str |
     ):
         if not isinstance(text, str) or not low <= len(text.strip()) <= high:
             return f"{name} length out of bounds"
-        if re.search(r"https?://|www\.", text, re.IGNORECASE):
+        if _LINK.search(text):
             return f"{name} contains a link"
-        if re.search(r"\$\s?\d|\bUSD\b|\bdollars?\b", text, re.IGNORECASE):
+        if _MONEY.search(text):
             return f"{name} states a money amount"
-        if state != "confirmed_at_block" and re.search(r"\bconfirm(s|ed)?\b", text, re.IGNORECASE):
+        if state != "confirmed_at_block" and _claims_confirmation(text):
             return f"{name} claims confirmation the evidence does not give"
     known = {facts.from_address.lower(), (facts.to_address or "").lower()} | _address_arguments(facts.arguments)
     for text in (verdict.summary, verdict.what_to_do):
@@ -145,10 +194,31 @@ def check_model_claims(verdict: ModelVerdict, facts: Facts, state: str) -> str |
     return None
 
 
+_LINK = re.compile(
+    r"https?://|www\.|\b[\w-]+(\.[\w-]+)*\.(com|org|net|io|xyz|network|app|dev|co|ai|gg|me|finance|exchange|link|info|site|online|top)\b"
+    r"|\b[\w-]+\.[a-z]{2,}/",
+    re.IGNORECASE,
+)
+_MONEY = re.compile(
+    r"\$\s?\d|\bUSD\b|\bdollars?\b"
+    r"|\d(\.\d+)?(e\d+)?\s*(eth|ether|wei|gwei|cor|usdc|usdt|dai|lab|tokens?)\b",
+    re.IGNORECASE,
+)
+_CONFIRM = re.compile(r"\b(confirm\w*|verif(y|ied|ies|ying)|prov(e|es|ed|en|ing))\b", re.IGNORECASE)
+_NEGATION = re.compile(r"\b(not|cannot|can't|isn't|wasn't|no|never|without)\s+(\w+\s+)?$", re.IGNORECASE)
+
+
+def _claims_confirmation(text: str) -> bool:
+    for match in _CONFIRM.finditer(text):
+        if not _NEGATION.search(text[max(0, match.start() - 24):match.start()]):
+            return True
+    return False
+
+
 def _rule_summary(facts: Facts, verdict: Verdict) -> str:
     call = facts.method or (f"method {facts.selector}" if facts.selector else "a plain transfer")
     where = f" on {facts.contract_name}" if facts.contract_name else ""
-    because = f' with "{facts.revert_reason}"' if facts.revert_reason else " with no revert reason"
+    because = f' with "{_clip(facts.revert_reason, 200)}"' if facts.revert_reason else " with no revert reason"
     return f"The call {call}{where} reverted{because}. Cause class: {verdict.cause.replace('_', ' ')}."
 
 
@@ -166,6 +236,8 @@ def build_report(
     state = state_check(facts.simulations, facts.revert_reason)
     summary = _rule_summary(facts, verdict)
     who, who_address, what_to_do = verdict.who, None, verdict.what_to_do
+    if state == "succeeded_before_block" and verdict.cause == "wrong_state":
+        who, what_to_do = "nobody", RACE_WHAT_TO_DO
     if who == "sender":
         who_address = facts.from_address.lower()
     mode = "rules"
@@ -180,7 +252,11 @@ def build_report(
         else:
             model_error = f"model answer dropped: {problem}"
 
-    limits = [STATE_WORDING[state]]
+    limits = [state_wording(facts.simulations, state)]
+    if who == "named_account":
+        limits.append("The account named as the one to act is an address argument of the call: it is named in the call, not verified as responsible.")
+    if facts.revert_reason and len(facts.revert_reason) > 500:
+        limits.append(f"The revert text was {len(facts.revert_reason)} characters long; it is shortened here.")
     if facts.method is None and facts.selector:
         limits.append("The method ID matches no published ABI we hold, so the call is shown as a raw ID and its arguments are not decoded.")
     if facts.contract_name:
@@ -207,8 +283,8 @@ def build_report(
         },
         "revert": {
             "kind": facts.revert_kind,
-            "reason": facts.revert_reason,
-            "data": facts.revert_data.lower() if facts.revert_data else None,
+            "reason": _clip(facts.revert_reason, 500),
+            "data": facts.revert_data.lower() if facts.revert_data and len(facts.revert_data) <= 4098 else None,
             "source": facts.revert_source,
         },
         "gas": {
@@ -219,7 +295,7 @@ def build_report(
         "cause": {"class": verdict.cause, "rule": verdict.rule_id, "summary": summary},
         "evidence": {
             "state_check": state,
-            "simulations": [s.as_dict() for s in facts.simulations],
+            "simulations": [{**s.as_dict(), "reason": _clip(s.reason, 500)} for s in facts.simulations],
             "explorer_url": facts.explorer_url,
             "tool_calls": facts.tool_calls,
         },
@@ -237,30 +313,33 @@ def build_report(
 
 
 def to_markdown(report: dict[str, Any]) -> str:
+    """Markdown view of one report. Every value that came from the chain or from a model is passed
+    through ``md`` first: revert text and string arguments are written by whoever sent the call."""
     call = report["call"]
+    written = report["written_by"]
     lines = [
         f"### {report['tx_hash'][:10]}... block {report['block_number']}",
         "",
-        f"- **What failed:** `{call['signature'] or call['selector'] or 'transfer'}`"
-        + (f" on {call['contract_name']} (inferred)" if call["contract_name"] else "")
-        + f" sent by `{report['from']}`",
-        f"- **Revert:** {report['revert']['reason'] or report['revert']['kind']} (from {report['revert']['source']})",
-        f"- **Cause:** {report['cause']['class']} ({report['cause']['rule']}). {report['cause']['summary']}",
+        f"- **What failed:** {md(call['signature'] or call['selector'] or 'transfer')}"
+        + (f" on {md(call['contract_name'])} (inferred)" if call["contract_name"] else "")
+        + f" sent by {md(report['from'])}",
+        f"- **Revert:** {md(report['revert']['reason'] or report['revert']['kind'])} (from {report['revert']['source']})",
+        f"- **Cause:** {report['cause']['class']} ({report['cause']['rule']}). {md(report['cause']['summary'])}",
         f"- **Who must act:** {report['action']['who']}"
-        + (f" `{report['action']['who_address']}`" if report["action"]["who_address"] else ""),
-        f"- **What to do:** {report['action']['what_to_do']}",
+        + (f" {md(report['action']['who_address'])}" if report["action"]["who_address"] else ""),
+        f"- **What to do:** {md(report['action']['what_to_do'])}",
         f"- **State check:** {report['evidence']['state_check']}",
-        f"- **Written by:** {report['written_by']['mode']}"
-        + (f" ({report['written_by']['provider']}: {report['written_by']['model']}, {report['written_by']['model_seconds']} s)" if report["written_by"]["model"] else ""),
+        f"- **Written by:** {written['mode']}"
+        + (f" ({md(written['provider'])}: {md(written['model'])}, {written['model_seconds']} s)" if written["model"] else ""),
     ]
     if call["arguments"]:
         rendered = ", ".join(f"{a['name']}={a['value']}" for a in call["arguments"])
-        lines.append(f"- **Arguments:** {rendered[:600]}")
-    if report["written_by"]["model_error"]:
-        lines.append(f"- **Model note:** {report['written_by']['model_error']}")
+        lines.append(f"- **Arguments:** {md(rendered[:600])}")
+    if written["model_error"]:
+        lines.append(f"- **Model note:** {md(written['model_error'])}")
     tools = report["evidence"]["tool_calls"]
     if tools:
-        lines.append("- **Tool calls:** " + ", ".join(f"{t['by']}:{t['tool']}/{t['action']}{'' if t['ok'] else ' (failed)'}" for t in tools))
+        lines.append("- **Tool calls:** " + md(", ".join(f"{t['by']}:{t['tool']}/{t['action']}{'' if t['ok'] else ' (failed)'}" for t in tools)))
     if report["evidence"]["explorer_url"]:
         lines.append(f"- **Explorer:** {report['evidence']['explorer_url']}")
     lines.append("")

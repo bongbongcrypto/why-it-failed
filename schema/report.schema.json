@@ -75,7 +75,7 @@
       "additionalProperties": false,
       "required": ["state_check", "simulations", "explorer_url", "tool_calls"],
       "properties": {
-        "state_check": {"enum": ["confirmed_at_block", "same_revert_at_latest", "different_revert_at_latest", "cleared_at_latest", "state_pruned", "rpc_unavailable", "not_attempted"]},
+        "state_check": {"enum": ["confirmed_at_block", "different_revert_at_block", "succeeded_before_block", "same_revert_at_latest", "different_revert_at_latest", "cleared_at_latest", "state_pruned", "rpc_unavailable", "not_attempted"]},
         "simulations": {
           "type": "array",
           "maxItems": 4,
@@ -100,7 +100,7 @@
             "additionalProperties": false,
             "required": ["tool", "action", "ok", "by"],
             "properties": {
-              "tool": {"enum": ["blockchain.inspect", "blockchain.debug"]},
+              "tool": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,80}$"},
               "action": {"type": "string", "maxLength": 40},
               "ok": {"type": "boolean"},
               "by": {"enum": ["pipeline", "model"]}

@@ -9,6 +9,7 @@ results are compared.
 from __future__ import annotations
 
 import re
+import threading
 from dataclasses import dataclass
 from typing import Any
 
@@ -33,6 +34,22 @@ PANIC_CODES = {
 
 class AbiDecodeError(ValueError):
     pass
+
+
+# Calldata is written by whoever sent the call. Array elements may all point at the same long
+# tail, so a few hundred kilobytes could decode to gigabytes. Every decode gets a budget.
+MAX_DECODED_BYTES = 65_536
+_budget = threading.local()
+
+
+def _spend(size: int) -> None:
+    left = getattr(_budget, "left", None)
+    if left is None:
+        return
+    left -= size
+    _budget.left = left
+    if left < 0:
+        raise AbiDecodeError(f"decoded arguments exceed {MAX_DECODED_BYTES} bytes")
 
 
 def canonical_type(param: dict[str, Any]) -> str:
@@ -114,6 +131,7 @@ def _decode_one(param: dict[str, Any], data: bytes, offset: int) -> Any:
     if kind == "tuple":
         return _decode_sequence(param.get("components", []), data[offset:])
     word = _word(data, offset)
+    _spend(32)
     if kind == "address":
         if any(word[:12]):
             raise AbiDecodeError("address has dirty high bytes")
@@ -150,6 +168,7 @@ def _decode_tail(param: dict[str, Any], data: bytes, pointer: int) -> Any:
         start = pointer + 32
         if start + length > len(data):
             raise AbiDecodeError("dynamic value runs past end of data")
+        _spend(32 + length)
         raw = data[start:start + length]
         if kind == "bytes":
             return "0x" + raw.hex()
@@ -168,6 +187,7 @@ def _decode_tail(param: dict[str, Any], data: bytes, pointer: int) -> Any:
             body = data[pointer:]
         if count > 10_000:
             raise AbiDecodeError("array too long")
+        _spend(32 * count)
         return _decode_sequence([element] * count, body)
     if kind == "tuple":
         return _decode_sequence(param.get("components", []), data[pointer:])
@@ -183,8 +203,15 @@ def _decode_sequence(params: list[dict[str, Any]], data: bytes) -> list[Any]:
     return values
 
 
-def decode_values(params: list[dict[str, Any]], data: bytes) -> list[Any]:
-    return _decode_sequence(params, data)
+def decode_values(params: list[dict[str, Any]], data: bytes, limit: int = MAX_DECODED_BYTES) -> list[Any]:
+    """Decode ``params`` from ``data``; refuses once the decoded values pass ``limit`` bytes."""
+    outer = getattr(_budget, "left", None)
+    _budget.left = limit if outer is None else outer
+    try:
+        return _decode_sequence(params, data)
+    finally:
+        if outer is None:
+            _budget.left = None
 
 
 @dataclass

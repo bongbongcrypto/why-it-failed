@@ -158,12 +158,18 @@ def collect(
         facts.method = entry.abi["name"]
         facts.signature = entry.signature
         facts.abi_source = f"abi/{entry.source}"
-        decoded = _call(gateway, calls, "blockchain.debug", {"action": "decode_calldata", "function_abi": entry.abi, "data": data})
         local = None
+        too_big = False
         try:
             local = abi.decode_calldata(entry.abi, data)
-        except abi.AbiDecodeError:
-            local = None
+        except abi.AbiDecodeError as exc:
+            too_big = "exceed" in str(exc)
+        if too_big:
+            # Not sent to blockchain.debug either: the same calldata would blow up there.
+            decoded = {"ok": False}
+            facts.notes.append(f"The arguments decode to more than {abi.MAX_DECODED_BYTES} bytes, so they are not decoded or shown.")
+        else:
+            decoded = _call(gateway, calls, "blockchain.debug", {"action": "decode_calldata", "function_abi": entry.abi, "data": data})
         if decoded.get("ok"):
             values = decoded.get("arguments") or (decoded.get("data") or {}).get("arguments") or []
             facts.arguments = [
