@@ -1,6 +1,6 @@
 """Method-ID registry for chain 4485770, built from published ABIs.
 
-Sources (see abi/cortensor/NOTICE.md): two MIT-licensed ABI files from the
+Sources (licence notice in abi/cortensor/LICENSE.conomo-bot): two MIT-licensed ABI files from the
 community conomo-bot, plus two function signatures matched by selector. A
 method ID with no match is reported as the raw ID, never guessed.
 """

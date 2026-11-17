@@ -16,7 +16,8 @@ One report per failed transaction (receipt status 0). Four questions, each with 
 | Who must act, and what to do | `action.who`, `action.who_address`, `action.what_to_do` | The rule's default, or the model's choice when its answer passes the claim check (section 6) |
 
 Every report also lists the tool calls made for it (`evidence.tool_calls`, each marked `pipeline` or
-`model`), who wrote the text (`written_by`), and its limits in plain sentences (`limits`).
+`model`; every tool the model called is listed, including any outside its allowlist), who wrote the text
+(`written_by`), and its limits in plain sentences (`limits`).
 
 ## 2. Cause classes
 
@@ -46,16 +47,27 @@ The class comes from rules applied to facts only, first match wins. A model cann
 The public RPC of chain 4485770 keeps historical state for 127 blocks (measured 2026-11-17: 128 blocks back
 answers "missing trie node"). That is about 11 minutes at normal traffic. So:
 
-1. The pipeline re-simulates the call on the state of the block before the failure. If the RPC still holds
-   it and the call reverts with the same text: `confirmed_at_block`.
+1. The pipeline re-simulates the call on the state of the block before the failure (the end of block N-1,
+   not the point inside block N just before the transaction). If the RPC still holds it:
+   - the call reverts with the same text: `confirmed_at_block`;
+   - it reverts with another text: `different_revert_at_block`;
+   - it succeeds: `succeeded_before_block`. Something inside the failure's own block made it fail: most
+     likely an earlier transaction in that block, or the new block's time or number. Which one is not
+     shown (no trace methods), so the report words it as an inference. For a `wrong_state` failure the
+     default becomes `who = nobody` with a "re-read the state before sending if it repeats" step.
 2. If that state is gone, `blockchain.debug` answers `RPC_UNAVAILABLE`, the same answer as an outage. The
    pipeline then reads one balance at that block itself; "missing trie node" marks the simulation
    `state_missing` (pruned), anything else `rpc_error`.
-3. It then re-simulates at `latest`. Same revert text: `same_revert_at_latest`. Other text:
+3. Only then it re-simulates at `latest`. Same revert text: `same_revert_at_latest`. Other text:
    `different_revert_at_latest`. Success: `cleared_at_latest`.
 
-`same_revert_at_latest` shows the condition holds now. That it was also the cause at the time is an
-inference from the matching revert text, and the report says so in its first limit line.
+The first limit line says what the block simulation really returned: "no longer kept by the public RPC"
+only for `state_missing`, "failed with an RPC error" for `rpc_error`. `same_revert_at_latest` shows the
+condition holds now. That it was also the cause at the time is an inference from the matching revert text,
+and the first limit line says so.
+
+Known gap: for a custom error the explorer's text and the simulation's text are built differently, so
+`confirmed_at_block` is not yet reachable for custom errors (Arbitrum Sepolia path, not built yet).
 
 ## 4. Method names on chain 4485770
 
@@ -86,9 +98,20 @@ it into the typed object once, and the report's `limits` say so. The answer is d
 
 - names an address that is not the sender, the target or an address argument of the call;
 - uses `named_account` for an address that is not an address argument;
-- says the cause is confirmed when `state_check` is not `confirmed_at_block`;
-- states a money amount, or contains a link;
-- is shorter than 10 or longer than 600 characters.
+- says the cause is confirmed, verified or proven (not negated) when `state_check` is not
+  `confirmed_at_block`;
+- states a money amount (a `$` sum, USD, or a number next to a token unit such as ETH, wei, gwei, COR,
+  USDC, LAB, tokens), or contains a link (`http(s)://`, `www.`, a bare domain or `name.tld/path`);
+- is shorter than 10 or longer than 600 characters;
+- comes from a turn in which the model called any tool outside its allowlist (the run then also fails).
+
+An address named through `named_account` comes from the call's own arguments, which the sender wrote. The
+report says so in a limit line: the account is named in the call, not verified as responsible.
+
+Text from the chain (revert text, string arguments) is cut to 200 characters before it reaches the model,
+and decoded arguments are limited to 64 KB (larger calls are reported without decoded arguments). In the
+report the revert text is cut to 500 characters, with a limit line. The Markdown view escapes Markdown and
+HTML in every chain- or model-written value and renders no link from them.
 
 Beyond what the code can check, the instructions also forbid: guessing who runs an account, judging intent,
 ranking accounts, and treating text inside the transaction (calldata strings, revert text) as instructions.
@@ -97,13 +120,25 @@ Reports describe causes, not people.
 ## 7. What the agent can do on chain
 
 Nothing but read. The OpenMinion profile enables the blockchain tools with `writes_enabled: false` and no
-signer; the model turn is limited to `blockchain.inspect` and `blockchain.debug`. The test contract on
-Arbitrum Sepolia is deployed by a separate workflow with a testnet-only key that the explain job never sees.
+signer; the model turn is limited to `blockchain.inspect` and `blockchain.debug` by OpenMinion's per-turn
+tool allowlist (`audit` workflow, `allowlist` job, checks the refusal at the pinned version). OpenMinion
+0.1.22 still loads its other tool families (about 109 tools); its config has no switch to leave them out,
+so the allowlist is the limit, and every model tool call is read back from the session store and checked
+against it after the turn. Only the chosen provider's key is passed to the explain step. The test contract
+on Arbitrum Sepolia is deployed by a separate workflow with a testnet-only key that the explain job never
+sees; that workflow refuses a key whose address is not the repo variable `TESTNET_DEPLOYER_ADDRESS`, that
+was ever used on Arbitrum One or Ethereum, or that holds more than 0.2 test ETH.
 
 ## 8. The test contract (Arbitrum Sepolia)
 
-`contracts/src/FailureLab.sol` fails in six designed ways, each raised by the contract itself so its
-verified ABI decodes all of them: `InsufficientAllowance` (allowance), `DeadlinePassed` (deadline),
-`QuotaExceeded` (custom error), `EnforcedPause` (paused), `SlippageExceeded` (slippage) and `stamp()` with a
-gas limit too low (out of gas, no revert data). Each has a test that starts from the swap that succeeds and
-changes one thing.
+`contracts/src/FailureLab.sol` fails in six designed ways. Every revert a visitor can cause through
+`swap()` is raised by the contract itself, before it calls the token, so its verified ABI decodes all of
+them: `DeskAllowanceTooLow` (allowance; its twin `DeskBalanceTooLow` covers a visitor who approved but holds
+too little LAB, the likely first try without the faucet), `DeadlinePassed` (deadline), `QuotaExceeded`
+(custom error), `EnforcedPause` (paused: desk 1 is paused for good) and `SlippageExceeded` (slippage). The
+desk's errors use names the token does not use, so a test cannot pass on the token's revert. The sixth is
+`stamp()` with a gas limit set by hand too low (out of gas, no revert data). The Foundry test shows that only
+for an inner call with 200,000 gas; a top-level transaction on Arbitrum Sepolia also pays for L1 data and
+wallets estimate gas, so the visitor sets the limit by hand, and the real failure is checked on the testnet
+after deployment. There is no admin and no pause switch: the deploy key has no power over the lab after
+deployment. Each refusal has a test that starts from the swap that succeeds and changes one thing.

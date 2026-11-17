@@ -28,10 +28,18 @@ Everything runs in GitHub Actions; nothing needs installing locally.
 
 - `explain` (Actions, run by hand): installs pinned OpenMinion 0.1.22 from a hash lock, starts a small open
   model on the runner (no key), and explains the latest failures. With a key added to the `model`
-  environment, choose `gemini`, `groq` or `cortensor-portal` instead.
-- `ci` (every push): unit tests on recorded real failures, the hash-lock check, workflow guards.
-- `contracts` (when contract files change): Foundry tests of the Arbitrum Sepolia test contract.
-- `deploy-testnet` (by hand, main branch only, testnet key only): deploys and verifies the test contract.
+  environment, choose `gemini`, `groq` or `cortensor-portal` instead (only that provider's key reaches the
+  step). A run with a model is red unless a model-written report backed by working tool calls exists;
+  `no_model` runs the pipeline alone in a few minutes.
+- `ci` (every push): unit tests on recorded real failures, the hash-lock check, workflow guards (pinned
+  actions, no input or secret pasted into a script, no outsider triggers, no unapproved schedule).
+- `contracts` (when contract or deploy-guard files change): Foundry tests of the Arbitrum Sepolia test
+  contract, and the deploy guard tested on local anvil chains.
+- `audit` (by hand): prints two OpenMinion dependencies for a static read, and checks that OpenMinion's
+  per-turn tool allowlist refuses tools outside it.
+- `deploy-testnet` (by hand, main branch only, testnet key only): deploys and verifies the test contract,
+  only from a fresh testnet-only account whose address is set in the repo variable
+  `TESTNET_DEPLOYER_ADDRESS`.
 
 ## Prior art and sources
 
