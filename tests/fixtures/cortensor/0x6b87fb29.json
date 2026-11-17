@@ -1,0 +1,80 @@
+{
+ "captured_at": "2026-11-17T12:02:16Z",
+ "captured_head": 2841573,
+ "chain_id": 4485770,
+ "eth_call_block_before": {
+  "error": {
+   "code": -32000,
+   "message": "missing trie node 632dfe00278dd08f316dbbcdc8d35e93c14343e4e39639357cb96a025044bdb6 (path ) state 0x632dfe00278dd08f316dbbcdc8d35e93c14343e4e39639357cb96a025044bdb6 is not available, not found"
+  },
+  "ok": false
+ },
+ "eth_call_latest": {
+  "error": {
+   "code": 3,
+   "data": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024436f676e69746976654c6576656c3a20496e76616c6964206e6f6465206164647265737300000000000000000000000000000000000000000000000000000000",
+   "message": "execution reverted: CognitiveLevel: Invalid node address"
+  },
+  "ok": false
+ },
+ "explorer": {
+  "block_number": 2840983,
+  "gas_limit": "15000000",
+  "gas_used": "62325",
+  "hash": "0x6b87fb29b32047af58c44d6b32f803928dd6c16cc9557497d6bb0712d6a8a12e",
+  "method": "0x4aa2289f",
+  "result": "execution reverted",
+  "revert_reason": {
+   "method_call": "Error(string reason)",
+   "method_id": "08c379a0",
+   "parameters": [
+    {
+     "name": "reason",
+     "type": "string",
+     "value": "CognitiveLevel: Invalid node address"
+    }
+   ]
+  },
+  "status": "error",
+  "timestamp": "2026-11-17T09:58:26.000000Z"
+ },
+ "receipt": {
+  "blockHash": "0xe9a3177824a14f6a6f5de19d4c9fbc315bc5e460651390dc005fc73147617ec0",
+  "blockNumber": "0x2b5997",
+  "contractAddress": null,
+  "cumulativeGasUsed": "0xf375",
+  "effectiveGasPrice": "0x5f5e100",
+  "from": "0x81a1fcd75d3ceb240011a3e8cfb04c2455aa6d1d",
+  "gasUsed": "0xf375",
+  "gasUsedForL1": "0x0",
+  "l1BlockNumber": "0x19359e0",
+  "logs": [],
+  "status": "0x0",
+  "to": "0xb9de2aa9b1e7f5615906e2ba1f9cdbf0b3edf175",
+  "transactionHash": "0x6b87fb29b32047af58c44d6b32f803928dd6c16cc9557497d6bb0712d6a8a12e",
+  "transactionIndex": "0x1",
+  "type": "0x2"
+ },
+ "transaction": {
+  "accessList": [],
+  "blockHash": "0xe9a3177824a14f6a6f5de19d4c9fbc315bc5e460651390dc005fc73147617ec0",
+  "blockNumber": "0x2b5997",
+  "chainId": "0x44728a",
+  "from": "0x81a1fcd75d3ceb240011a3e8cfb04c2455aa6d1d",
+  "gas": "0xe4e1c0",
+  "gasPrice": "0x11e1a300",
+  "hash": "0x6b87fb29b32047af58c44d6b32f803928dd6c16cc9557497d6bb0712d6a8a12e",
+  "input": "0x4aa2289f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "maxFeePerGas": "0x11e1a300",
+  "maxPriorityFeePerGas": "0xbebc200",
+  "nonce": "0x61d36",
+  "r": "0x813ed668685c11db0f308ecf13a0b4b2f104e166e8217ba4acb7c7b0d7d760eb",
+  "s": "0x64af702a3d838709380b3c62c508e9be919ae1dfcb908a0b15bef1f8c0bdb1ba",
+  "to": "0xb9de2aa9b1e7f5615906e2ba1f9cdbf0b3edf175",
+  "transactionIndex": "0x1",
+  "type": "0x2",
+  "v": "0x0",
+  "value": "0x0",
+  "yParity": "0x0"
+ }
+}

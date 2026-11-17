@@ -1,0 +1,56 @@
+name: contracts
+
+# Tests for the Arbitrum Sepolia test contract. Runs only when contract files change, or by hand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "contracts/**"
+      - "ci/install-foundry.sh"
+      - ".github/workflows/contracts.yml"
+  pull_request:
+    paths:
+      - "contracts/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: contracts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  forge-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Fetch repository
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic ${auth}" fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Install Foundry and solc (checksum-verified)
+        run: bash ci/install-foundry.sh
+
+      - name: Build and test
+        working-directory: contracts
+        run: |
+          forge build --use "$SOLC_PATH" --sizes
+          forge test --use "$SOLC_PATH" -vv
+
+      - name: Export the lab ABI for the agent
+        working-directory: contracts
+        run: |
+          python3 - <<'PY'
+          import json
+          for name in ("FailureLab", "LabToken"):
+              abi = json.load(open(f"out/{name}.sol/{name}.json"))["abi"]
+              errors = sorted(e["name"] for e in abi if e["type"] == "error")
+              print(name, "errors:", errors)
+          PY

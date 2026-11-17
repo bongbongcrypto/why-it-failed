@@ -1,0 +1,13 @@
+[profile.default]
+src = "src"
+test = "test"
+out = "out"
+cache_path = "cache"
+libs = []
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 200
+offline = true
+auto_detect_solc = false
+bytecode_hash = "ipfs"
+cbor_metadata = true

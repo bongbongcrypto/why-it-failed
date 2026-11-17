@@ -1,0 +1,20 @@
+{
+ "_note": "Contract names on chain 4485770 are inferred, not verified: the explorer has no verified protocol contract. Basis is given per entry.",
+ "contracts": {
+  "0xb9de2aa9b1e7f5615906e2ba1f9cdbf0b3edf175": {
+   "name": "CognitiveLevel",
+   "abi": "cor_cognetive_level.json",
+   "basis": "failing selectors match cor_cognetive_level.json and revert strings start with 'CognitiveLevel:' or 'CL:'"
+  },
+  "0xa6d63ac138c060d9a575fd1a1b0c1360ee962b0c": {
+   "name": "Cognitive",
+   "abi": "cor_cognetive.json",
+   "basis": "failing selectors match precommit and commit in cor_cognetive.json"
+  },
+  "0xa5d8cbcc8e4400eeb43aeabdd6f98ad390352c12": {
+   "name": "SessionQueue",
+   "abi": "signatures.json",
+   "basis": "failing selectors match end2 and endPrecommit of SessionQueueV2"
+  }
+ }
+}

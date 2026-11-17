@@ -17,6 +17,23 @@ ROOT = Path(__file__).resolve().parents[1] / ".github" / "workflows"
 APPROVED_SCHEDULES: set[str] = set()
 
 
+def _triggers(text: str) -> list[str]:
+    """Names of the events under the top-level ``on:`` key (two-space indented)."""
+    out: list[str] = []
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("on:"):
+            inside = True
+            continue
+        if inside:
+            if line and not line.startswith(" "):
+                break
+            match = re.match(r"^  ([A-Za-z_]+):", line)
+            if match:
+                out.append(match.group(1))
+    return out
+
+
 def main() -> int:
     problems: list[str] = []
     files = sorted(ROOT.glob("*.yml"))
@@ -36,8 +53,7 @@ def main() -> int:
         if re.search(r"secrets\.[A-Z_]+\s*}}\s*(>|\|)", text) or re.search(r"echo\s+.*secrets\.", text):
             problems.append(f"{name}: a secret may be written to a file or the log")
         if name.startswith("deploy"):
-            on_block = re.search(r"^on:\s*\n((?:\s+.*\n)+?)\S", text, re.MULTILINE)
-            triggers = re.findall(r"^  (\w+):", on_block.group(1), re.MULTILINE) if on_block else []
+            triggers = _triggers(text)
             if triggers != ["workflow_dispatch"]:
                 problems.append(f"{name}: deploy must be workflow_dispatch only, found {triggers}")
             if not re.search(r"^\s+environment:\s*testnet\s*$", text, re.MULTILINE):

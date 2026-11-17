@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "why-it-failed/report/v1",
+  "title": "Why It Failed report, version 1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "chain_id", "tx_hash", "block_number", "from", "to", "call", "revert", "gas", "cause", "evidence", "action", "written_by", "limits", "generated_at"],
+  "properties": {
+    "schema": {"const": "why-it-failed/report/v1"},
+    "chain_id": {"type": "integer", "minimum": 1},
+    "tx_hash": {"type": "string", "pattern": "^0x[0-9a-f]{64}$"},
+    "block_number": {"type": "integer", "minimum": 0},
+    "from": {"type": "string", "pattern": "^0x[0-9a-f]{40}$"},
+    "to": {"type": ["string", "null"], "pattern": "^0x[0-9a-f]{40}$"},
+    "call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["selector", "method", "signature", "contract_name", "abi_source", "arguments", "decoded_by"],
+      "properties": {
+        "selector": {"type": ["string", "null"], "pattern": "^0x[0-9a-f]{8}$"},
+        "method": {"type": ["string", "null"], "minLength": 1, "maxLength": 100},
+        "signature": {"type": ["string", "null"], "maxLength": 400},
+        "contract_name": {"type": ["string", "null"], "maxLength": 100},
+        "abi_source": {"type": ["string", "null"], "maxLength": 200},
+        "arguments": {
+          "type": ["array", "null"],
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "type", "value"],
+            "properties": {
+              "name": {"type": "string", "maxLength": 100},
+              "type": {"type": "string", "maxLength": 200},
+              "value": {"type": ["string", "boolean", "array"]}
+            }
+          }
+        },
+        "decoded_by": {"enum": ["blockchain.debug", "local", "none"]}
+      }
+    },
+    "revert": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "reason", "data", "source"],
+      "properties": {
+        "kind": {"enum": ["error_string", "panic", "custom_error", "empty", "unknown"]},
+        "reason": {"type": ["string", "null"], "maxLength": 500},
+        "data": {"type": ["string", "null"], "pattern": "^0x[0-9a-f]*$", "maxLength": 4098},
+        "source": {"enum": ["explorer", "simulation", "receipt", "none"]}
+      }
+    },
+    "gas": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limit", "used", "all_used"],
+      "properties": {
+        "limit": {"type": "integer", "minimum": 0},
+        "used": {"type": "integer", "minimum": 0},
+        "all_used": {"type": "boolean"}
+      }
+    },
+    "cause": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["class", "rule", "summary"],
+      "properties": {
+        "class": {"enum": ["not_registered", "access_denied", "invalid_argument", "wrong_state", "insufficient_funds", "insufficient_allowance", "deadline_passed", "paused", "slippage", "out_of_gas", "panic", "custom_error", "unknown"]},
+        "rule": {"type": "string", "pattern": "^R[0-9]{2}-[a-z-]+$"},
+        "summary": {"type": "string", "minLength": 10, "maxLength": 600}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state_check", "simulations", "explorer_url", "tool_calls"],
+      "properties": {
+        "state_check": {"enum": ["confirmed_at_block", "same_revert_at_latest", "different_revert_at_latest", "cleared_at_latest", "state_pruned", "rpc_unavailable", "not_attempted"]},
+        "simulations": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["block", "outcome", "reason", "via"],
+            "properties": {
+              "block": {"type": "string", "pattern": "^(latest|[0-9]+)$"},
+              "outcome": {"enum": ["reverted", "succeeded", "state_missing", "rpc_error"]},
+              "reason": {"type": ["string", "null"], "maxLength": 500},
+              "via": {"enum": ["blockchain.debug", "rpc"]}
+            }
+          }
+        },
+        "explorer_url": {"type": ["string", "null"], "pattern": "^https://"},
+        "tool_calls": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "action", "ok", "by"],
+            "properties": {
+              "tool": {"enum": ["blockchain.inspect", "blockchain.debug"]},
+              "action": {"type": "string", "maxLength": 40},
+              "ok": {"type": "boolean"},
+              "by": {"enum": ["pipeline", "model"]}
+            }
+          }
+        }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["who", "who_address", "what_to_do"],
+      "properties": {
+        "who": {"enum": ["sender", "contract_admin", "named_account", "nobody", "unknown"]},
+        "who_address": {"type": ["string", "null"], "pattern": "^0x[0-9a-f]{40}$"},
+        "what_to_do": {"type": "string", "minLength": 10, "maxLength": 600}
+      }
+    },
+    "written_by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "provider", "model", "model_seconds", "model_error"],
+      "properties": {
+        "mode": {"enum": ["model", "rules"]},
+        "provider": {"type": ["string", "null"], "maxLength": 60},
+        "model": {"type": ["string", "null"], "maxLength": 120},
+        "model_seconds": {"type": ["number", "null"], "minimum": 0},
+        "model_error": {"type": ["string", "null"], "maxLength": 400}
+      }
+    },
+    "limits": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {"type": "string", "minLength": 5, "maxLength": 300}
+    },
+    "generated_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"}
+  }
+}

@@ -34,7 +34,7 @@ def tool_results(*roots: Path, session_id: str | None = None, prefix: str = "blo
             except sqlite3.Error:
                 continue
             for row in rows:
-                if session_id and str(row.get("session_id", "")) != session_id:
+                if session_id and "session_id" in row and str(row["session_id"]) != session_id:
                     continue
                 try:
                     metadata = json.loads(row.get("metadata_json") or "{}")

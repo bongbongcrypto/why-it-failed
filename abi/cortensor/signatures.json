@@ -1,0 +1,47 @@
+{
+ "_note": "Signatures matched by selector only. Source: SessionQueueV2.json in cortensor/community-projects at commit 819739cd17d1327923fa60219367d040f89d831d. That file carries no licence, so no ABI file is copied: only the function name and input types are recorded here, and the argument names are written by this project.",
+ "functions": [
+  {
+   "type": "function",
+   "name": "end2",
+   "stateMutability": "nonpayable",
+   "outputs": [],
+   "inputs": [
+    {
+     "name": "sessionId",
+     "type": "uint256"
+    },
+    {
+     "name": "taskId",
+     "type": "uint256"
+    },
+    {
+     "name": "forceEnd",
+     "type": "bool"
+    }
+   ],
+   "source": "SessionQueueV2 (selector match)"
+  },
+  {
+   "type": "function",
+   "name": "endPrecommit",
+   "stateMutability": "nonpayable",
+   "outputs": [],
+   "inputs": [
+    {
+     "name": "sessionId",
+     "type": "uint256"
+    },
+    {
+     "name": "taskId",
+     "type": "uint256"
+    },
+    {
+     "name": "allPrecommitted",
+     "type": "bool"
+    }
+   ],
+   "source": "SessionQueueV2 (selector match)"
+  }
+ ]
+}

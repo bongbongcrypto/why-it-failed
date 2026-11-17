@@ -1,0 +1,80 @@
+{
+ "captured_at": "2026-11-17T12:02:33Z",
+ "captured_head": 2841573,
+ "chain_id": 4485770,
+ "eth_call_block_before": {
+  "error": {
+   "code": -32000,
+   "message": "missing trie node 1d5683f35cb9f5e955f5fb2755367932dd87c2589a00e4e04644efa75da8f7dd (path ) state 0x1d5683f35cb9f5e955f5fb2755367932dd87c2589a00e4e04644efa75da8f7dd is not available, not found"
+  },
+  "ok": false
+ },
+ "eth_call_latest": {
+  "error": {
+   "code": 3,
+   "data": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000020546865207461736b206973206e6f7420636f6d6d697474656420737461747573",
+   "message": "execution reverted: The task is not committed status"
+  },
+  "ok": false
+ },
+ "explorer": {
+  "block_number": 2829127,
+  "gas_limit": "15000000",
+  "gas_used": "84377",
+  "hash": "0x18b77eccfc5d6916fb7f25d2e54ecf004b488e20f6c5b0ebb993c12df07e9d5f",
+  "method": "0x51e1ba76",
+  "result": "execution reverted",
+  "revert_reason": {
+   "method_call": "Error(string reason)",
+   "method_id": "08c379a0",
+   "parameters": [
+    {
+     "name": "reason",
+     "type": "string",
+     "value": "The task is not committed status"
+    }
+   ]
+  },
+  "status": "error",
+  "timestamp": "2026-11-16T17:24:36.000000Z"
+ },
+ "receipt": {
+  "blockHash": "0xe8c6ab02a65f6479daeeec3f86e0afb9ea66aa084fafa44ce737098af2d1095a",
+  "blockNumber": "0x2b2b47",
+  "contractAddress": null,
+  "cumulativeGasUsed": "0x14999",
+  "effectiveGasPrice": "0x5f5e100",
+  "from": "0x17b99dfeb5bb53471c8ab46a7a965da601213607",
+  "gasUsed": "0x14999",
+  "gasUsedForL1": "0x0",
+  "l1BlockNumber": "0x1934687",
+  "logs": [],
+  "status": "0x0",
+  "to": "0xa5d8cbcc8e4400eeb43aeabdd6f98ad390352c12",
+  "transactionHash": "0x18b77eccfc5d6916fb7f25d2e54ecf004b488e20f6c5b0ebb993c12df07e9d5f",
+  "transactionIndex": "0x1",
+  "type": "0x2"
+ },
+ "transaction": {
+  "accessList": [],
+  "blockHash": "0xe8c6ab02a65f6479daeeec3f86e0afb9ea66aa084fafa44ce737098af2d1095a",
+  "blockNumber": "0x2b2b47",
+  "chainId": "0x44728a",
+  "from": "0x17b99dfeb5bb53471c8ab46a7a965da601213607",
+  "gas": "0xe4e1c0",
+  "gasPrice": "0x11e1a300",
+  "hash": "0x18b77eccfc5d6916fb7f25d2e54ecf004b488e20f6c5b0ebb993c12df07e9d5f",
+  "input": "0x51e1ba7600000000000000000000000000000000000000000000000000000000000000ac00000000000000000000000000000000000000000000000000000000000008760000000000000000000000000000000000000000000000000000000000000000",
+  "maxFeePerGas": "0x11e1a300",
+  "maxPriorityFeePerGas": "0xbebc200",
+  "nonce": "0x46f69",
+  "r": "0x8f6f8fc0d59639dc3c7997ddc1a32de5db6e7add4f5bc1cc84c201d0b547c73b",
+  "s": "0x221086f81f456d5d6795fa4a8356fd5d12227a45acb9e5822efc5c42e1578f42",
+  "to": "0xa5d8cbcc8e4400eeb43aeabdd6f98ad390352c12",
+  "transactionIndex": "0x1",
+  "type": "0x2",
+  "v": "0x0",
+  "value": "0x0",
+  "yParity": "0x0"
+ }
+}

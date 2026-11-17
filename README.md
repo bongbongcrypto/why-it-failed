@@ -1,5 +1,48 @@
 # Why It Failed
 
-An OpenMinion agent that reads every failed transaction on Cortensor's own chain and says in plain words which call failed, with which arguments, why, and who has to do what.
+An OpenMinion agent that reads failed transactions on Cortensor's own chain (Mainnet Full, chain 4485770)
+and says in plain words which call failed, with which arguments, why, and who has to do what.
 
-Work in progress.
+Work in progress for Cortensor Hackathon #5. The report format, cause classes and the limits on what the
+agent may claim are in [SPEC.md](SPEC.md).
+
+## How it works
+
+1. **Find failures.** Receipts are read block by block from the public RPC (`eth_getBlockReceipts`,
+   status 0, the per-block system transaction skipped), or hashes are given by hand.
+2. **Collect facts with OpenMinion's blockchain tools** on the explicit network (`rpc_url` + `chain_id`
+   4485770, writes disabled, no signer): `blockchain.inspect` for the transaction and receipt,
+   `blockchain.debug` to decode the calldata with the ABI from the local registry and to re-simulate the
+   call before its block and at `latest`. The explorer gives the decoded revert text.
+3. **Classify** with fixed rules (`wif/classify.py`): one cause class per failure, or `unknown`.
+4. **Model turn.** An OpenMinion `Agent` limited to `blockchain.inspect` and `blockchain.debug`, with typed
+   output, reads the evidence, may check it with the tools, and writes who must act and what to do. Its
+   answer is published only if it passes the claim check in SPEC.md section 6; otherwise the rule text is
+   used and the report says why.
+5. **Report**: JSON validated against `schema/report.schema.json`, plus a Markdown view.
+
+## Run it
+
+Everything runs in GitHub Actions; nothing needs installing locally.
+
+- `explain` (Actions, run by hand): installs pinned OpenMinion 0.1.22 from a hash lock, starts a small open
+  model on the runner (no key), and explains the latest failures. With a key added to the `model`
+  environment, choose `gemini`, `groq` or `cortensor-portal` instead.
+- `ci` (every push): unit tests on recorded real failures, the hash-lock check, workflow guards.
+- `contracts` (when contract files change): Foundry tests of the Arbitrum Sepolia test contract.
+- `deploy-testnet` (by hand, main branch only, testnet key only): deploys and verifies the test contract.
+
+## Prior art and sources
+
+- Block explorers already show the revert text of a failed transaction (Cortensor's explorer is a
+  Blockscout instance and returns it decoded). This project adds the method name, the arguments, the
+  re-simulation, the cause class and who must act.
+- Transaction debuggers for public chains (simulation and trace viewers) do this with traces on chains
+  they support; chain 4485770 offers no trace methods, so this agent works from the top-level call.
+- Method names: ABI files from the community conomo-bot in `cortensor/community-projects` (MIT), see
+  `abi/cortensor/`.
+- OpenMinion (Apache-2.0) is used as published on PyPI, pinned by hash.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). Files under `abi/cortensor/` keep their own licence notice.

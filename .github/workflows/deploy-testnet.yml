@@ -1,0 +1,80 @@
+name: deploy-testnet
+
+# Deploys LabToken and FailureLab to Arbitrum Sepolia (421614) and verifies them on Sourcify.
+# Started by hand only, under the "testnet" environment (main branch only). It needs the
+# TESTNET_DEPLOYER_KEY secret of a new testnet-only account funded from a faucet; until the
+# owner adds that secret this workflow is not run.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "deploy to arbitrum sepolia" to run'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-testnet
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: inputs.confirm == 'deploy to arbitrum sepolia'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: testnet
+    env:
+      RPC_URL: https://sepolia-rollup.arbitrum.io/rpc
+      EXPECTED_CHAIN_ID: "421614"
+    steps:
+      - name: Fetch repository
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic ${auth}" fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Install Foundry and solc (checksum-verified)
+        run: bash ci/install-foundry.sh
+
+      - name: Test before deploying
+        working-directory: contracts
+        run: forge test --use "$SOLC_PATH"
+
+      - name: Guard - testnet chain, funded deployer, nothing else
+        env:
+          DEPLOYER_KEY: ${{ secrets.TESTNET_DEPLOYER_KEY }}
+        run: |
+          test -n "$DEPLOYER_KEY" || { echo "TESTNET_DEPLOYER_KEY is not set"; exit 1; }
+          chain=$(cast chain-id --rpc-url "$RPC_URL")
+          test "$chain" = "$EXPECTED_CHAIN_ID" || { echo "RPC is chain $chain, not $EXPECTED_CHAIN_ID"; exit 1; }
+          deployer=$(cast wallet address --private-key "$DEPLOYER_KEY")
+          balance=$(cast balance "$deployer" --rpc-url "$RPC_URL")
+          echo "deployer $deployer balance $balance wei on chain $chain"
+          test "$balance" != "0" || { echo "deployer has no test ETH"; exit 1; }
+
+      - name: Deploy and verify on Sourcify
+        working-directory: contracts
+        env:
+          DEPLOYER_KEY: ${{ secrets.TESTNET_DEPLOYER_KEY }}
+        run: |
+          token=$(forge create src/LabToken.sol:LabToken --use "$SOLC_PATH" --rpc-url "$RPC_URL" \
+            --private-key "$DEPLOYER_KEY" --broadcast --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["deployedTo"])')
+          lab=$(forge create src/FailureLab.sol:FailureLab --use "$SOLC_PATH" --rpc-url "$RPC_URL" \
+            --private-key "$DEPLOYER_KEY" --broadcast --json --constructor-args "$token" \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["deployedTo"])')
+          echo "LabToken $token"
+          echo "FailureLab $lab"
+          forge verify-contract "$token" src/LabToken.sol:LabToken --chain 421614 --verifier sourcify --compiler-version 0.8.37 --watch
+          forge verify-contract "$lab" src/FailureLab.sol:FailureLab --chain 421614 --verifier sourcify --compiler-version 0.8.37 \
+            --constructor-args "$(cast abi-encode 'constructor(address)' "$token")" --watch
+          {
+            echo "## Deployed on Arbitrum Sepolia"
+            echo "- LabToken: \`$token\`"
+            echo "- FailureLab: \`$lab\`"
+          } >> "$GITHUB_STEP_SUMMARY"

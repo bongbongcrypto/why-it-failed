@@ -1,0 +1,80 @@
+{
+ "captured_at": "2026-11-17T12:02:10Z",
+ "captured_head": 2841573,
+ "chain_id": 4485770,
+ "eth_call_block_before": {
+  "error": {
+   "code": -32000,
+   "message": "missing trie node 2c95f613d3ac3bef572e35d6a5de7853ff95b7396ab7f31d975569bf5351fd33 (path ) state 0x2c95f613d3ac3bef572e35d6a5de7853ff95b7396ab7f31d975569bf5351fd33 is not available, not found"
+  },
+  "ok": false
+ },
+ "eth_call_latest": {
+  "error": {
+   "code": 3,
+   "data": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000017434c3a204e6f6465206e6f742072656769737465726564000000000000000000",
+   "message": "execution reverted: CL: Node not registered"
+  },
+  "ok": false
+ },
+ "explorer": {
+  "block_number": 2840984,
+  "gas_limit": "15000000",
+  "gas_used": "66341",
+  "hash": "0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211",
+  "method": "0xbf419393",
+  "result": "execution reverted",
+  "revert_reason": {
+   "method_call": "Error(string reason)",
+   "method_id": "08c379a0",
+   "parameters": [
+    {
+     "name": "reason",
+     "type": "string",
+     "value": "CL: Node not registered"
+    }
+   ]
+  },
+  "status": "error",
+  "timestamp": "2026-11-17T09:58:27.000000Z"
+ },
+ "receipt": {
+  "blockHash": "0x7436f307df679a253dccac94beae8f42bdcc96ce88620948054bb864cfdcd005",
+  "blockNumber": "0x2b5998",
+  "contractAddress": null,
+  "cumulativeGasUsed": "0x10325",
+  "effectiveGasPrice": "0x5f5e100",
+  "from": "0x81a1fcd75d3ceb240011a3e8cfb04c2455aa6d1d",
+  "gasUsed": "0x10325",
+  "gasUsedForL1": "0x0",
+  "l1BlockNumber": "0x19359e0",
+  "logs": [],
+  "status": "0x0",
+  "to": "0xb9de2aa9b1e7f5615906e2ba1f9cdbf0b3edf175",
+  "transactionHash": "0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211",
+  "transactionIndex": "0x1",
+  "type": "0x2"
+ },
+ "transaction": {
+  "accessList": [],
+  "blockHash": "0x7436f307df679a253dccac94beae8f42bdcc96ce88620948054bb864cfdcd005",
+  "blockNumber": "0x2b5998",
+  "chainId": "0x44728a",
+  "from": "0x81a1fcd75d3ceb240011a3e8cfb04c2455aa6d1d",
+  "gas": "0xe4e1c0",
+  "gasPrice": "0x11e1a300",
+  "hash": "0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211",
+  "input": "0xbf4193930000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "maxFeePerGas": "0x11e1a300",
+  "maxPriorityFeePerGas": "0xbebc200",
+  "nonce": "0x61d37",
+  "r": "0xcf685280c7bb0c9d0a8c8ff5134849148860204715f53af3ecaf5d49d556b77",
+  "s": "0x14a8218be63c7a5ffc7290fe9c6ea5a04a7b5499be58459e55bc8ee70eead10c",
+  "to": "0xb9de2aa9b1e7f5615906e2ba1f9cdbf0b3edf175",
+  "transactionIndex": "0x1",
+  "type": "0x2",
+  "v": "0x1",
+  "value": "0x0",
+  "yParity": "0x1"
+ }
+}
