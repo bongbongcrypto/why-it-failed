@@ -1,0 +1,97 @@
+name: explain
+
+# Turns real failed transactions on Cortensor Mainnet Full (chain 4485770) into typed reports
+# with pinned OpenMinion. Started by hand only; a schedule is added after the owner approves it.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "explain = reports; spike = one diagnostic model turn"
+        type: choice
+        options: [explain, spike]
+        default: explain
+      provider:
+        description: "local = small open model on the runner (no key); others need a key in the model environment"
+        type: choice
+        options: [local, gemini, groq, cortensor-portal]
+        default: local
+      local_model:
+        type: choice
+        options: [qwen3-1.7b, qwen3-4b]
+        default: qwen3-1.7b
+      model:
+        description: "Hosted model id (blank = the provider's default)"
+        type: string
+        default: ""
+      tx_hashes:
+        description: "Comma-separated failed transaction hashes (blank = scan back from the head)"
+        type: string
+        default: ""
+      max_failures:
+        type: string
+        default: "2"
+      lookback_blocks:
+        type: string
+        default: "20000"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: explain
+  cancel-in-progress: true
+
+jobs:
+  explain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    environment: model
+    env:
+      OPENMINION_NO_UPDATE_CHECK: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Fetch repository
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic ${auth}" fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+
+      - name: Install pinned OpenMinion
+        run: bash ci/install-openminion.sh
+
+      - name: Start runner-local model
+        if: inputs.provider == 'local'
+        run: bash ci/start-local-model.sh "${{ inputs.local_model }}"
+
+      - name: Spike
+        if: inputs.mode == 'spike'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CORTENSOR_API_KEY: ${{ secrets.CORTENSOR_API_KEY }}
+        run: .venv/bin/python ci/spike.py --provider "${{ inputs.provider }}" --model "${{ inputs.model }}"
+
+      - name: Explain failures
+        if: inputs.mode == 'explain'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CORTENSOR_API_KEY: ${{ secrets.CORTENSOR_API_KEY }}
+          INPUT_TX_HASHES: ${{ inputs.tx_hashes }}
+        run: >-
+          .venv/bin/python -m wif explain
+          --provider "${{ inputs.provider }}"
+          --model "${{ inputs.model || (inputs.provider == 'local' && 'local-model') || '' }}"
+          --model-label "${{ inputs.provider == 'local' && inputs.local_model || inputs.model }}"
+          --max-failures "${{ inputs.max_failures }}"
+          --lookback-blocks "${{ inputs.lookback_blocks }}"
+          --out reports
+
+      - name: Local model server log
+        if: always() && inputs.provider == 'local'
+        run: tail -n 60 "${RUNNER_TEMP}/local-model/server.log" || true

@@ -1,0 +1,44 @@
+name: ci
+
+# Per-push checks. Standard library only, nothing installed: well under a minute.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch repository
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic ${auth}" fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Unit tests (schema, calldata decoding, cause classifier, report)
+        run: python3 -m unittest discover -s tests -t . -v
+
+      - name: Hash lock matches OpenMinion's own uv.lock
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/uv.lock" \
+            "https://raw.githubusercontent.com/openminion/openminion/bf7cc18d15abd059ec130f50aa80ecb2ec5c5305/uv.lock"
+          echo "7de85ed55bc869e01c0f46e604c7ecf80b5412bc2626517ae96375ac6da4a90d  $RUNNER_TEMP/uv.lock" | sha256sum -c -
+          python3 ci/lockgen.py "$RUNNER_TEMP/uv.lock" > "$RUNNER_TEMP/lock.txt"
+          diff -u ci/openminion.lock.txt "$RUNNER_TEMP/lock.txt"
+
+      - name: Workflow guards
+        run: python3 ci/check_workflows.py
