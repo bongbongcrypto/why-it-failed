@@ -1,8 +1,9 @@
 """Read back the tool calls an OpenMinion run recorded in its own session store.
 
 OpenMinion keeps messages in SQLite files under its data root; tool results
-sit in each message's ``metadata_json.tool_results``. Reading them back gives
-the report an exact list of the tools the model called.
+sit in each message's ``metadata_json.tool_results`` (the message text column
+is ``body`` at 0.1.22). Reading them back gives the report an exact list of the
+tools the model called, including any outside the allowlist.
 """
 
 from __future__ import annotations
@@ -62,7 +63,7 @@ def describe(root: Path, session_id: str | None = None, limit: int = 40) -> list
                                 if isinstance(item, dict):
                                     tools.append(f"{key}:{item.get('tool_name') or item.get('name')}")
                         lines.append(
-                            f"  message role={row.get('role')} chars={len(str(row.get('content') or ''))} "
+                            f"  message role={row.get('role')} chars={len(str(row.get('body') or row.get('content') or ''))} "
                             f"meta={sorted(metadata)[:12] if isinstance(metadata, dict) else type(metadata).__name__} tools={tools}"
                         )
                         if len(lines) >= limit:
@@ -74,7 +75,9 @@ def describe(root: Path, session_id: str | None = None, limit: int = 40) -> list
     return lines
 
 
-def tool_results(*roots: Path, session_id: str | None = None, prefix: str = "blockchain.") -> list[dict[str, Any]]:
+def tool_results(*roots: Path, session_id: str | None = None, prefix: str | None = None) -> list[dict[str, Any]]:
+    """Every tool result the run stored (all tools unless ``prefix`` narrows it). The report needs all
+    of them: a call outside the allowlist must be visible, not filtered away."""
     found: list[dict[str, Any]] = []
     seen: set[str] = set()
     for root in roots:

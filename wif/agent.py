@@ -20,7 +20,7 @@ from typing import Any
 
 from . import omtrace
 from .classify import WHO, Verdict
-from .report import Facts, ModelVerdict, STATE_WORDING, state_check
+from .report import Facts, ModelVerdict, state_check, state_wording
 
 ALLOWED_TOOLS = ["blockchain.inspect", "blockchain.debug"]
 
@@ -131,8 +131,23 @@ def unwrap(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+PROMPT_TEXT_LIMIT = 200
+
+
+def _cut(value: Any, limit: int = PROMPT_TEXT_LIMIT) -> Any:
+    """Shorten text an outsider wrote before it reaches the model; ``[cut]`` marks a shortened value."""
+    if isinstance(value, str) and len(value) > limit:
+        return value[:limit] + "[cut]"
+    if isinstance(value, list):
+        return [_cut(v, limit) for v in value[:20]] + (["[cut]"] if len(value) > 20 else [])
+    return value
+
+
 def evidence_bundle(facts: Facts, verdict: Verdict) -> dict[str, Any]:
     state = state_check(facts.simulations, facts.revert_reason)
+    arguments = None
+    if facts.arguments is not None:
+        arguments = [{**a, "value": _cut(a.get("value"))} for a in facts.arguments]
     return {
         "chain_id": facts.chain_id,
         "transaction_hash": facts.tx_hash,
@@ -141,17 +156,17 @@ def evidence_bundle(facts: Facts, verdict: Verdict) -> dict[str, Any]:
         "rule": verdict.rule_id,
         "rule_default_who": verdict.who,
         "state_check": state,
-        "state_meaning": STATE_WORDING[state],
+        "state_meaning": state_wording(facts.simulations, state),
         "gas": {"limit": facts.gas_limit, "used": facts.gas_used},
         "transaction_data": {
             "from": facts.from_address,
             "to": facts.to_address,
             "contract_name_inferred": facts.contract_name,
             "method": facts.signature or facts.selector,
-            "arguments": facts.arguments,
-            "revert_reason": facts.revert_reason,
+            "arguments": arguments,
+            "revert_reason": _cut(facts.revert_reason),
             "revert_source": facts.revert_source,
-            "simulations": [s.as_dict() for s in facts.simulations],
+            "simulations": [{**s.as_dict(), "reason": _cut(s.reason)} for s in facts.simulations],
         },
     }
 
@@ -180,8 +195,13 @@ def model_turn(
     session_id: str,
     timeout_seconds: float = 900,
     force_first_tool: bool = True,
-) -> tuple[ModelVerdict | None, str | None, float, list[dict[str, Any]]]:
-    """Run one model turn. Returns (verdict or None, error or None, seconds, model tool calls)."""
+) -> tuple[ModelVerdict | None, str | None, float, list[dict[str, Any]], list[str]]:
+    """Run one model turn.
+
+    Returns (verdict or None, error or None, seconds, model tool calls, names of tools called outside
+    the allowlist). Every tool call the run stored is read back; if any is outside the allowlist the
+    model's answer is dropped and the call is listed in the report.
+    """
     from openminion import Agent, AgentOutputValidationError, ProviderError
 
     answer_type = _pydantic_answer_type()
@@ -228,17 +248,27 @@ def model_turn(
     seconds = time.monotonic() - started
     for line in omtrace.describe(data_root, session_id):
         print("trace", line)
-    calls = [
-        {
-            "tool": str(r.get("tool_name")),
+    calls, outside = split_model_calls(omtrace.tool_results(data_root, session_id=session_id, prefix=None))
+    if outside:
+        verdict_out = None
+        error = f"model called tools outside the allowlist: {sorted(set(outside))}"
+    return verdict_out, error, seconds, calls, outside
+
+
+def split_model_calls(results: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
+    """Report entries for every tool call the model made, and the names of those outside the allowlist."""
+    calls, outside = [], []
+    for r in results:
+        name = str(r.get("tool_name") or r.get("name") or "unknown")[:80]
+        calls.append({
+            "tool": name,
             "action": str(_action_of(r))[:40],
             "ok": bool(r.get("ok", r.get("success", False))),
             "by": "model",
-        }
-        for r in omtrace.tool_results(data_root, session_id=session_id)
-        if str(r.get("tool_name")) in ALLOWED_TOOLS
-    ]
-    return verdict_out, error, seconds, calls
+        })
+        if name not in ALLOWED_TOOLS:
+            outside.append(name)
+    return calls[:30], outside
 
 
 def _verdict(answer: Any) -> ModelVerdict:

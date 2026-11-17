@@ -77,12 +77,14 @@ def explain(args: argparse.Namespace) -> int:
                 problems.append(f"{tx_hash}: {exc}")
                 print("collect failed:", exc)
                 continue
-            model_verdict, model_error, seconds, model_calls = (None, None, None, [])
+            model_verdict, model_error, seconds, model_calls, outside = (None, None, None, [], [])
             if not args.no_model:
-                model_verdict, model_error, seconds, model_calls = model_turn(
+                model_verdict, model_error, seconds, model_calls, outside = model_turn(
                     config_path, facts, verdict, data_root=data_root,
                     session_id=f"wif-{tx_hash[2:14]}-{index}", timeout_seconds=args.model_timeout,
                 )
+            if outside:
+                problems.append(f"{tx_hash}: model called tools outside the allowlist: {sorted(set(outside))}")
             facts.tool_calls.extend(model_calls)
             report = build_report(
                 facts, verdict, model=model_verdict, model_error=model_error,
@@ -124,25 +126,65 @@ def explain(args: argparse.Namespace) -> int:
                 handle.write(to_markdown(report) + "\n")
     if problems:
         print("PROBLEMS", problems)
-    return 0 if reports and not any("schema errors" in p for p in problems) else 1
+    code = exit_code(reports, problems, kill, require_model=args.require_model)
+    if code and args.require_model and kill["status"] != "pass":
+        print(f"kill check failed and --require-model is set: {kill['reason']}")
+    return code
 
 
-def kill_check(reports: list[dict]) -> dict:
-    """Plan section 11: one real failure on 4485770 turned into a typed report by a model turn
-    through blockchain.inspect and blockchain.debug on the explicit path."""
+def exit_code(reports: list[dict], problems: list[str], kill: dict, *, require_model: bool) -> int:
+    """Red when there is no report, a report breaks the schema, the model called a tool outside the
+    allowlist, or a model-written report was required (the kill-check run) and none passed."""
+    if not reports:
+        return 1
+    if any("schema errors" in p or "outside the allowlist" in p for p in problems):
+        return 1
+    if require_model and kill.get("status") != "pass":
+        return 1
+    return 0
+
+
+def kill_check(reports: list[dict], forced_first: bool = True) -> dict:
+    """Plan section 11: one real failure on 4485770 turned into a typed report by a model turn,
+    with the pipeline's blockchain.inspect and blockchain.debug requests on the explicit path.
+
+    Only model tool calls that worked count. The model turn forces its first call
+    (``blockchain.inspect``), so calls after the first are reported separately as chosen by the model.
+    """
+    best = None
     for report in reports:
         tools = report["evidence"]["tool_calls"]
         pipeline_inspect = any(t["by"] == "pipeline" and t["tool"] == "blockchain.inspect" and t["ok"] for t in tools)
         pipeline_debug = any(t["by"] == "pipeline" and t["tool"] == "blockchain.debug" and t["ok"] for t in tools)
         model_tools = [t for t in tools if t["by"] == "model"]
-        if report["written_by"]["mode"] == "model" and pipeline_inspect and pipeline_debug and model_tools:
-            return {"status": "pass", "reason": f"{report['tx_hash']} written by a model turn that called {len(model_tools)} blockchain tool(s)"}
+        chosen = model_tools[1:] if forced_first else model_tools
+        ok_calls = sum(1 for t in model_tools if t["ok"])
+        chosen_ok = sum(1 for t in chosen if t["ok"])
+        if report["written_by"]["mode"] == "model" and pipeline_inspect and pipeline_debug and ok_calls:
+            result = {
+                "status": "pass",
+                "reason": (f"{report['tx_hash']} written by a model turn with {ok_calls} working tool call(s) "
+                           f"({ok_calls - chosen_ok} forced, {chosen_ok} chosen by the model)"),
+                "model_calls_ok": ok_calls,
+                "model_calls_chosen_ok": chosen_ok,
+            }
+            if best is None or chosen_ok > best["model_calls_chosen_ok"]:
+                best = result
+    if best is not None:
+        return best
     if not reports:
-        return {"status": "fail", "reason": "no report"}
+        return {"status": "fail", "reason": "no report", "model_calls_ok": 0, "model_calls_chosen_ok": 0}
     modes = _count(r["written_by"]["mode"] for r in reports)
     errors = [r["written_by"]["model_error"] for r in reports if r["written_by"]["model_error"]]
-    model_calls = sum(1 for r in reports for t in r["evidence"]["tool_calls"] if t["by"] == "model")
-    return {"status": "fail", "reason": f"modes {modes}, model tool calls {model_calls}, first model error: {errors[0] if errors else None}"}
+    calls = [t for r in reports for t in r["evidence"]["tool_calls"] if t["by"] == "model"]
+    ok_calls = sum(1 for t in calls if t["ok"])
+    return {
+        "status": "fail",
+        "reason": (f"modes {modes}, model tool calls {len(calls)} ({ok_calls} worked), "
+                   f"first model error: {errors[0] if errors else None}"),
+        "model_calls_ok": ok_calls,
+        "model_calls_chosen_ok": 0,
+    }
 
 
 def _count(values) -> dict:
@@ -173,6 +215,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--lookback-blocks", type=int, default=20000)
     run.add_argument("--model-timeout", type=float, default=900)
     run.add_argument("--no-model", action="store_true")
+    run.add_argument("--require-model", action="store_true",
+                     help="exit 1 unless the kill check passes (a model-written report with working tool calls)")
     run.add_argument("--out", default="reports")
     args = parser.parse_args(argv)
     if args.command == "explain":
