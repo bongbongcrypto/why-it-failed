@@ -107,6 +107,9 @@ def redacted(config: dict) -> dict:
 def build(provider: str, model: str | None, out_dir: Path, rpc_url: str = CORTENSOR_RPC,
           chain_id: int = CORTENSOR_CHAIN_ID) -> tuple[Path, dict[str, str]]:
     settings = provider_settings(provider, model)
+    if settings["provider"] == "local":
+        # The runner-local server ignores keys, but the OpenAI-compatible adapter wants a value.
+        os.environ.setdefault(settings["key_env"], "no-key-local-server")
     home = out_dir / "home"
     home.mkdir(parents=True, exist_ok=True)
     written = run_setup(settings, home)
