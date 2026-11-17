@@ -57,7 +57,7 @@ RULES: tuple[Rule, ...] = (
          "Wait until the contract admin unpauses the contract; the call itself is fine."),
     Rule("R06-slippage", "slippage", "sender", _r(r"slippage|min(imum)?\s*(amount\s*)?out|insufficient output|too little received|SlippageExceeded|PriceMoved"),
          "Lower the minimum amount out (accept more slippage) or retry when the price is back in range."),
-    Rule("R07-funds", "insufficient_funds", "sender", _r(r"insufficient (balance|funds|credit|pending credit|deposit)|exceeds balance|ERC20InsufficientBalance|not enough"),
+    Rule("R07-funds", "insufficient_funds", "sender", _r(r"insufficient (balance|funds|credit|pending credit|deposit)|exceeds balance|ERC20InsufficientBalance|balance\s*too\s*low|not enough"),
          "Top up the balance or credit the call draws on, then send it again."),
     Rule("R08-invalid-arg", "invalid_argument", "sender", _r(r"\binvalid\b|zero address|out of range|wrong (length|id)|does not exist|not found|mismatch"),
          "Correct the argument the revert names; the call as encoded can never succeed."),
