@@ -192,6 +192,15 @@ class ClaimCheckWideningTest(unittest.TestCase):
     def test_negated_confirmation_is_allowed(self):
         self.assertIsNone(self.refused(summary="The cause is not verified at the failure's block; the node looks unregistered now."))
 
+    def test_instructions_to_verify_are_allowed(self):
+        for text in ("Verify the node is registered, then retry the report.",
+                     "Confirm the node registration before reporting again."):
+            with self.subTest(text=text):
+                self.assertIsNone(self.refused(what_to_do=text))
+
+    def test_token_counts_are_not_money(self):
+        self.assertIsNone(self.refused(summary="reportTaskCompletion reverted after the node reported 0 tokens of work; it is not registered."))
+
     def test_method_names_with_dots_are_not_links(self):
         self.assertIsNone(self.refused(summary="reportTaskCompletion reverted: blockchain.debug shows the node is not registered."))
 
