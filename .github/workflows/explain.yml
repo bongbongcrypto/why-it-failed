@@ -29,7 +29,7 @@ on:
         default: ""
       max_failures:
         type: string
-        default: "2"
+        default: "1"
       lookback_blocks:
         type: string
         default: "20000"

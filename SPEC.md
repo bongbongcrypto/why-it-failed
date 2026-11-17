@@ -80,8 +80,9 @@ A method ID with no match is shown as the raw ID and its arguments are not decod
 
 ## 6. What the agent may not claim
 
-The model writes only `cause.summary`, `action.who`, `action.who_address` and `action.what_to_do`. Its
-answer is dropped (and the rule text used, with the reason in `written_by.model_error`) if it:
+The model writes only `cause.summary`, `action.who`, `action.who_address` and `action.what_to_do`. If its
+answer after the tool calls is prose instead of the typed object, a second model turn with no tools rewrites
+it into the typed object once, and the report's `limits` say so. The answer is dropped (and the rule text used, with the reason in `written_by.model_error`) if it:
 
 - names an address that is not the sender, the target or an address argument of the call;
 - uses `named_account` for an address that is not an address argument;
