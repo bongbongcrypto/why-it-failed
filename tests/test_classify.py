@@ -34,22 +34,27 @@ class RecordedFailuresTest(unittest.TestCase):
 
 
 class DesignedFailuresTest(unittest.TestCase):
-    """The six failures the Arbitrum Sepolia test contract produces (contracts/src/FailureLab.sol)."""
+    """The designed failures of the Arbitrum Sepolia test contract (contracts/src/FailureLab.sol), with its error names."""
 
     def test_allowance(self):
-        v = classify(revert_kind="custom_error", revert_text="InsufficientAllowance(spender=0x1, allowance=0, needed=5)", error_name="InsufficientAllowance")
+        v = classify(revert_kind="custom_error", revert_text="DeskAllowanceTooLow(spender=0x1, allowance=0, needed=5)", error_name="DeskAllowanceTooLow")
         self.assertEqual((v.cause, v.who), ("insufficient_allowance", "sender"))
+
+    def test_balance(self):
+        # The seventh way a swap fails: approved, but the visitor holds too little LAB.
+        v = classify(revert_kind="custom_error", revert_text="DeskBalanceTooLow(account=0x1, balance=0, needed=5)", error_name="DeskBalanceTooLow")
+        self.assertEqual((v.cause, v.rule_id, v.who), ("insufficient_funds", "R07-funds", "sender"))
 
     def test_deadline(self):
         v = classify(revert_kind="custom_error", revert_text="DeadlinePassed(deadline=1, nowTime=2)", error_name="DeadlinePassed")
         self.assertEqual(v.cause, "deadline_passed")
 
     def test_custom_error_without_a_known_meaning(self):
-        v = classify(revert_kind="custom_error", revert_text="QuotaExceeded(requested=5, remaining=2)", error_name="QuotaExceeded")
+        v = classify(revert_kind="custom_error", revert_text="QuotaExceeded(requested=51000000000000000000, maxPerSwap=50000000000000000000)", error_name="QuotaExceeded")
         self.assertEqual((v.cause, v.rule_id), ("custom_error", "R12-custom-error"))
 
     def test_paused(self):
-        v = classify(revert_kind="custom_error", revert_text="EnforcedPause()", error_name="EnforcedPause")
+        v = classify(revert_kind="custom_error", revert_text="EnforcedPause(desk=1)", error_name="EnforcedPause")
         self.assertEqual((v.cause, v.who), ("paused", "contract_admin"))
 
     def test_slippage(self):

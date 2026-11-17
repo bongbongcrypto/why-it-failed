@@ -54,12 +54,38 @@ contract FailureLabTest {
 
     // ---- 1. allowance ------------------------------------------------------------------------
 
+    // The desk's own errors carry names the token does not use, so a test cannot pass on the
+    // token's revert when the desk's guard is missing.
+    bytes4 private constant DESK_ALLOWANCE_TOO_LOW = bytes4(keccak256("DeskAllowanceTooLow(address,uint256,uint256)"));
+    bytes4 private constant DESK_BALANCE_TOO_LOW = bytes4(keccak256("DeskBalanceTooLow(address,uint256,uint256)"));
+
     function test_refuses_without_allowance() public {
         _approve(AMOUNT - 1);
         uint256 expected = lab.quote(AMOUNT);
-        vm.expectRevert(abi.encodeWithSelector(FailureLab.InsufficientAllowance.selector, address(lab), AMOUNT - 1, AMOUNT));
+        vm.expectRevert(abi.encodeWithSelector(DESK_ALLOWANCE_TOO_LOW, address(lab), AMOUNT - 1, AMOUNT));
         vm.prank(alice);
         lab.swap(0, AMOUNT, expected, START + 600);
+    }
+
+    // ---- 1b. balance: approved, but too little LAB (no faucet press), raised by the desk itself ---
+
+    function test_refuses_without_balance() public {
+        vm.prank(alice);
+        token.transfer(stranger, 95 ether);
+        _approve(AMOUNT);
+        uint256 expected = lab.quote(AMOUNT);
+        vm.expectRevert(abi.encodeWithSelector(DESK_BALANCE_TOO_LOW, alice, 5 ether, AMOUNT));
+        vm.prank(alice);
+        lab.swap(0, AMOUNT, expected, START + 600);
+    }
+
+    function test_swap_of_the_whole_balance_succeeds() public {
+        _approve(100 ether);
+        vm.prank(alice);
+        lab.swap(0, 50 ether, 0, START + 600);
+        vm.prank(alice);
+        lab.swap(0, 50 ether, 0, START + 600);
+        require(token.balanceOf(alice) == 0, "all LAB swapped");
     }
 
     // ---- 2. deadline -------------------------------------------------------------------------
@@ -108,14 +134,16 @@ contract FailureLabTest {
         lab.swap(1, AMOUNT, expected, START + 600);
     }
 
-    function test_admin_can_unpause_and_others_cannot() public {
-        vm.expectRevert(abi.encodeWithSelector(FailureLab.NotAdmin.selector, stranger));
-        vm.prank(stranger);
-        lab.setDeskPaused(1, false);
-
-        lab.setDeskPaused(1, false); // this test contract deployed the lab, so it is the admin
+    function test_nobody_can_unpause_desk_1_not_even_the_deployer() public {
+        // This test contract deployed the lab. There is no pause switch at all, so the deploy key
+        // has no power over the lab after deployment.
+        (bool ok,) = address(lab).call(abi.encodeWithSignature("setDeskPaused(uint8,bool)", uint8(1), false));
+        require(!ok, "no pause switch");
+        (bool hasAdmin,) = address(lab).staticcall(abi.encodeWithSignature("admin()"));
+        require(!hasAdmin, "no admin");
         _approve(AMOUNT);
         uint256 expected = lab.quote(AMOUNT);
+        vm.expectRevert(abi.encodeWithSelector(FailureLab.EnforcedPause.selector, uint8(1)));
         vm.prank(alice);
         lab.swap(1, AMOUNT, expected, START + 600);
     }
@@ -150,7 +178,10 @@ contract FailureLabTest {
         require(lab.stamps(alice) == 1, "stamped");
     }
 
-    function test_stamp_runs_out_of_gas_with_no_revert_data() public {
+    // This shows an inner call with 200,000 gas. A visitor's top-level transaction on Arbitrum
+    // Sepolia also pays for L1 data and wallets estimate gas, so the designed failure needs a gas
+    // limit set by hand; that is checked on the testnet after deployment, not here.
+    function test_stamp_inner_call_runs_out_of_gas_with_no_revert_data() public {
         vm.prank(alice);
         (bool ok, bytes memory ret) = address(lab).call{gas: STAMP_GAS}(abi.encodeCall(FailureLab.stamp, (50)));
         require(!ok, "fifty rounds do not fit");

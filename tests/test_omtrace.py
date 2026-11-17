@@ -30,8 +30,10 @@ class TraceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             store(root)
+            # Every tool the model called is read back, not only the blockchain ones: a call outside
+            # the allowlist must show up in the evidence, never be filtered away.
             found = omtrace.tool_results(root, session_id="wif-a")
-            self.assertEqual([r["tool_name"] for r in found], ["blockchain.inspect"])
+            self.assertEqual([r["tool_name"] for r in found], ["blockchain.inspect", "fetch.url"])
             self.assertEqual([r["tool_name"] for r in omtrace.tool_results(root, session_id="wif-b")], ["blockchain.debug"])
 
     def test_describe_shows_shape_not_text(self):

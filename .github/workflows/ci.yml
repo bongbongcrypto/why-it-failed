@@ -33,6 +33,7 @@ jobs:
         run: python3 -m unittest discover -s tests -t . -v
 
       - name: Hash lock matches OpenMinion's own uv.lock
+        if: ${{ !cancelled() }}
         run: |
           curl -fsSL -o "$RUNNER_TEMP/uv.lock" \
             "https://raw.githubusercontent.com/openminion/openminion/bf7cc18d15abd059ec130f50aa80ecb2ec5c5305/uv.lock"
@@ -41,4 +42,5 @@ jobs:
           diff -u ci/openminion.lock.txt "$RUNNER_TEMP/lock.txt"
 
       - name: Workflow guards
+        if: ${{ !cancelled() }}
         run: python3 ci/check_workflows.py
