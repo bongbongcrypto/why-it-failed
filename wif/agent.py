@@ -270,8 +270,11 @@ def model_turn(
     for sid in sessions:
         for line in omtrace.describe(data_root, sid):
             print("trace", sid, line)
-    results = [r for sid in sessions for r in omtrace.tool_results(data_root, session_id=sid, prefix=None)]
-    calls, outside = split_model_calls(results)
+    # Each session is checked against its own allowlist: the format pass was given no tools at all.
+    calls, outside = split_model_calls(omtrace.tool_results(data_root, session_id=session_id, prefix=None))
+    format_calls, format_outside = split_model_calls(
+        omtrace.tool_results(data_root, session_id=format_session, prefix=None), allowed=())
+    calls, outside = (calls + format_calls)[:30], outside + format_outside
     if record is not None:
         record.extend(omtrace.stored_rows(data_root, sessions))
     if outside:
@@ -280,8 +283,9 @@ def model_turn(
     return verdict_out, error, seconds, calls, outside
 
 
-def split_model_calls(results: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
-    """Report entries for every tool call the model made, and the names of those outside the allowlist."""
+def split_model_calls(results: list[dict[str, Any]], allowed: list[str] | tuple[str, ...] = tuple(ALLOWED_TOOLS)
+                      ) -> tuple[list[dict[str, Any]], list[str]]:
+    """Report entries for every tool call the model made, and the names of those outside ``allowed``."""
     calls, outside = [], []
     for r in results:
         name = str(r.get("tool_name") or r.get("name") or "unknown")[:80]
@@ -291,7 +295,7 @@ def split_model_calls(results: list[dict[str, Any]]) -> tuple[list[dict[str, Any
             "ok": bool(r.get("ok", r.get("success", False))),
             "by": "model",
         })
-        if name not in ALLOWED_TOOLS:
+        if name not in allowed:
             outside.append(name)
     return calls[:30], outside
 

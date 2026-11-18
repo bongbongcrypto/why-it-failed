@@ -31,8 +31,16 @@ Everything runs in GitHub Actions; nothing needs installing locally.
   environment, choose `gemini`, `groq` or `cortensor-portal` instead (only that provider's key reaches the
   step). A run with a model is red unless a model-written report backed by working tool calls exists;
   `no_model` runs the pipeline alone in a few minutes.
+  Every report, the run summary and each raw tool answer are also printed as marked log lines carrying a
+  number drawn at the start of the run (`wif/logmark.py`), so a later job can read them back from the log.
+- `archive` (by hand, given an `explain` run id): reads that finished run's log through the GitHub API and
+  keeps its reports on the `data` branch: `reports/<tx>.json`, `index.json` (by cause class, no account
+  fields), `board.json` (the last hour by block time, or "No failures in the last hour.") and `runs.json`
+  (the run ledger). Each run also picks up finished `explain` runs the ledger lacks. It is the only job
+  with write permission, and it has no environment and no secret.
 - `ci` (every push): unit tests on recorded real failures, the hash-lock check, workflow guards (pinned
-  actions, no input or secret pasted into a script, no outsider triggers, no unapproved schedule).
+  actions, no input or secret pasted into a script, no outsider triggers, no unapproved schedule, write
+  permission only in a job with no environment and no secret).
 - `contracts` (when contract or deploy-guard files change): Foundry tests of the Arbitrum Sepolia test
   contract, and the deploy guard tested on local anvil chains.
 - `audit` (by hand): prints two OpenMinion dependencies for a static read, and checks that OpenMinion's

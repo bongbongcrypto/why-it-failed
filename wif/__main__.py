@@ -135,7 +135,8 @@ def explain(args: argparse.Namespace) -> int:
             reports.append(report)
             (out / f"{tx_hash}.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
             print(json.dumps(report, indent=1))
-            print(logmark.line("REPORT", nonce, report))
+            for marked in logmark.lines("REPORT", nonce, report):
+                print(marked)
     finally:
         gateway.close()
 
@@ -158,7 +159,8 @@ def explain(args: argparse.Namespace) -> int:
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
     print("SUMMARY " + json.dumps(summary))
-    print(logmark.line("SUMMARY", nonce, summary))
+    for marked in logmark.lines("SUMMARY", nonce, summary):
+        print(marked)
     step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if step_summary:
         with open(step_summary, "a", encoding="utf-8") as handle:
@@ -274,19 +276,52 @@ def archive(args: argparse.Namespace) -> int:
         saved = json.loads(Path(args.run_file).read_text(encoding="utf-8"))
         run, job = saved["run"], saved.get("job")
         log_text = Path(args.log_file).read_text(encoding="utf-8")
-    else:
-        token, repo = os.environ.get("TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", "")
-        if not token or not repo:
-            raise SystemExit("archive needs TOKEN and GITHUB_REPOSITORY")
-        run, job, log_text = store.explain_run(store.GitHub(repo, token), args.run_id or "")
+        rpc = None if args.no_rpc else Rpc(omconfig.CORTENSOR_RPC)
+        try:
+            outcome = store.archive_run(data_dir=data, run=run, job=job, log_text=log_text, rpc=rpc)
+        except store.ArchiveError as exc:
+            print(f"not archived: {exc}")
+            return 1
+        print(json.dumps(outcome, indent=1))
+        return 0
+
+    token, repo = os.environ.get("TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", "")
+    if not token or not repo:
+        raise SystemExit("archive needs TOKEN and GITHUB_REPOSITORY")
+    github = store.GitHub(repo, token)
     rpc = None if args.no_rpc else Rpc(omconfig.CORTENSOR_RPC)
-    try:
-        outcome = store.archive_run(data_dir=data, run=run, job=job, log_text=log_text, rpc=rpc)
-    except store.ArchiveError as exc:
-        print(f"not archived: {exc}")
-        return 1
-    print(json.dumps(outcome, indent=1))
-    return 0
+    skipped_path = data / "skipped.json"
+    skipped = json.loads(skipped_path.read_text(encoding="utf-8")).get("runs", []) if skipped_path.is_file() else []
+
+    def one(run_id: str) -> bool:
+        run: dict = {}
+        try:
+            run, job, log_text = store.explain_run(github, run_id)
+            outcome = store.archive_run(data_dir=data, run=run, job=job, log_text=log_text, rpc=rpc)
+        except store.ArchiveError as exc:
+            print(f"not archived: run {run_id}: {exc}")
+            if run.get("status") == "completed":
+                # Refused for good (no marked summary, another run's summary): not fetched again.
+                skipped.append({"run_id": str(run_id), "attempt": str(run.get("run_attempt")), "reason": str(exc)[:300]})
+            return False
+        print(f"run {run_id}:", json.dumps(outcome, indent=1))
+        return True
+
+    code = 0
+    done: set[str] = set()
+    if args.run_id:
+        done.add(str(args.run_id))
+        code = 0 if one(str(args.run_id)) else 1
+    if args.catch_up:
+        ledger = json.loads((data / "runs.json").read_text(encoding="utf-8")) if (data / "runs.json").is_file() else {}
+        for run_id in store.missing_runs(github, ledger, limit=args.catch_up, skipped=skipped):
+            if run_id not in done:
+                done.add(run_id)
+                one(run_id)
+    if skipped:
+        skipped_path.write_text(json.dumps({"schema": "why-it-failed/skipped-runs/v1", "runs": skipped[-200:]},
+                                           indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return code
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -312,6 +347,8 @@ def main(argv: list[str] | None = None) -> int:
     keep.add_argument("--log-file", default="")
     keep.add_argument("--run-file", default="")
     keep.add_argument("--no-rpc", action="store_true", help="leave block times unknown")
+    keep.add_argument("--catch-up", type=int, default=0,
+                      help="also archive up to N of the latest finished explain runs the ledger lacks")
     args = parser.parse_args(argv)
     if args.command == "explain":
         return explain(args)

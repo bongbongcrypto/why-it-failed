@@ -3,16 +3,18 @@ name: archive
 # Copies the reports of one finished explain run into the data branch: reports/<tx>.json, index.json,
 # board.json (the last hour by cause class) and runs.json (the run ledger). The reports are read from
 # that run's own job log (marked lines, wif/logmark.py), so nothing passes between the two jobs but the
-# log GitHub keeps. This job holds no environment and no secret: it is the only one that can push,
-# and it can push only the data branch it builds. Started by hand; chained to explain after the owner
+# log GitHub keeps. This job holds no environment and no secret and is the only one with write
+# permission. Its token could write to any branch; the job itself only ever pushes the data branch,
+# fast-forward. Each run also archives finished explain runs the ledger lacks (up to 10), so a run
+# cancelled by the next one loses nothing. Started by hand; chained to explain after the owner
 # approves a schedule.
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "Id of a finished explain run on main"
+        description: "Id of a finished explain run on main (blank = only catch up)"
         type: string
-        required: true
+        default: ""
 
 permissions:
   contents: read
@@ -62,20 +64,26 @@ jobs:
           fi
 
       - name: Archive the run
-        run: python3 -m wif archive --run-id "$RUN_ID" --data "${RUNNER_TEMP}/data"
+        run: python3 -m wif archive --run-id "$RUN_ID" --catch-up 10 --data "${RUNNER_TEMP}/data"
 
+      # Also after a refused run id, so that what the catch-up archived is kept.
       - name: Push the data branch
+        if: ${{ !cancelled() }}
         run: |
           auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
           echo "::add-mask::${auth}"
           cd "${RUNNER_TEMP}/data"
-          git add -- index.json board.json runs.json reports
+          # A first run that kept no report has no reports/ folder, and skipped.json exists only once a
+          # run was refused for good: stage what is there.
+          for path in index.json board.json runs.json skipped.json reports; do
+            if [ -e "$path" ]; then git add -- "$path"; fi
+          done
           if git diff --cached --quiet; then
             echo "nothing new"
             exit 0
           fi
           git -c user.name="why-it-failed archive" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "archive: run ${RUN_ID}"
+            commit -q -m "archive: run ${RUN_ID:-catch-up}"
           GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}" \
             git push -q origin HEAD:refs/heads/data
           git log -1 --stat --format='%H %s' | tail -n 20

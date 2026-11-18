@@ -15,8 +15,11 @@ Rules:
   must name this run, every report must be in the summary and pass ``schema/report.schema.json``.
 - Index entries and the board carry no account field (no sender, target or named address): the board
   is by cause class, never by account. The report files keep the addresses the explorer shows.
-- A transaction explained again keeps one report: a model-written one wins over a rules one, and
-  otherwise the newer one wins.
+- A transaction explained again (in a later run, or twice in one run) keeps one report: a model-written
+  one wins over a rules one, and otherwise the newer one wins.
+- The board's hour ends where the last run to finish ended.
+- A run that was never archived (its archive job cancelled by the next one) is picked up by
+  ``missing_runs``; a finished run refused for good is listed in ``skipped.json`` and not fetched again.
 """
 
 from __future__ import annotations
@@ -89,7 +92,9 @@ def check_run(parsed: dict[str, Any], run: dict[str, Any]) -> tuple[list[dict], 
         if errors:
             refused.append(f"{tx}: schema errors {errors[:3]}")
             continue
-        kept[tx] = report
+        # The same hash can be explained twice in one run (--tx-hashes TX,TX): the same rule as across runs.
+        if tx not in kept or prefer(_ranked(report), _ranked(kept[tx])):
+            kept[tx] = report
     missing = [h for h in named if h not in kept and not any(r.startswith(h) for r in refused)]
     refused.extend(f"{h}: named in the summary but no marked report" for h in missing)
     return list(kept.values()), summary, refused
@@ -120,6 +125,10 @@ def entry(report: dict[str, Any], run: dict[str, Any], block_time: str | None) -
         "run_id": str(run.get("id") or ""),
         "run_url": run.get("html_url"),
     }
+
+
+def _ranked(report: dict[str, Any]) -> dict[str, Any]:
+    return {"written_by": report["written_by"]["mode"], "report_generated_at": report.get("generated_at")}
 
 
 def prefer(new: dict[str, Any], old: dict[str, Any]) -> bool:
@@ -270,7 +279,8 @@ def merge(data_dir: Path, *, reports: list[dict], summary: dict, run: dict, job:
         "counts": counts(ordered),
         "entries": ordered,
     })
-    latest = ledger[-1]
+    # The board ends where the last run to finish ended (a re-run can finish after a newer run).
+    latest = max(ledger, key=lambda r: (str(r.get("job_completed_at") or r.get("created_at") or ""), r["run_id"]))
     at = _time(latest.get("job_completed_at")) or _time(latest.get("created_at")) or now
     latest_run = {k: latest.get(k) for k in ("run_id", "run_url", "job_completed_at", "provider", "model", "no_model", "written_by_model")}
     latest_run["kill_check"] = latest.get("kill_check", {}).get("status")
@@ -343,6 +353,28 @@ def explain_run(github: GitHub, run_id: str) -> tuple[dict, dict | None, str]:
     if job is None:
         raise ArchiveError(f"run {run_id} has no explain job")
     return run, job, github.job_log(job["id"])
+
+
+CATCH_UP_LIMIT = 20
+
+
+def missing_runs(github: Any, ledger: dict[str, Any], *, limit: int = 10,
+                 skipped: list[dict[str, Any]] | None = None) -> list[str]:
+    """Ids of the latest finished explain runs on main that the ledger does not hold yet (a later
+    attempt of an archived run counts as missing), leaving out those already refused for good.
+
+    An archive run that was cancelled by the next one (concurrency) loses nothing: the next archive
+    run picks its explain run up here."""
+    per_page = max(1, min(int(limit), CATCH_UP_LIMIT))
+    runs = github.get(f"actions/workflows/explain.yml/runs?branch=main&status=completed&per_page={per_page}")
+    have = {(str(r.get("run_id")), str(r.get("attempt"))) for r in ledger.get("runs", [])}
+    have |= {(str(r.get("run_id")), str(r.get("attempt"))) for r in skipped or []}
+    out = []
+    for run in runs.get("workflow_runs") or []:
+        key = (str(run.get("id")), str(run.get("run_attempt")))
+        if key not in have and key[0] not in out:
+            out.append(key[0])
+    return out
 
 
 def block_times(rpc: Any, numbers: list[int]) -> dict[int, str | None]:

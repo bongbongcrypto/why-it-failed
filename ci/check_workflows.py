@@ -55,7 +55,16 @@ def _triggers(text: str) -> list[str]:
     return out
 
 
-_WRITE = re.compile(r"^[ \t]*(permissions:[ \t]*write-all|[a-z-]+:[ \t]*write)[ \t]*$", re.MULTILINE)
+# Write permission in any YAML form this repo could use: block or flow mapping, quoted or not, with a
+# trailing comment, or write-all. Read on the text with comments cut, so it errs towards refusing.
+_WRITE = re.compile(r"""(?:^|[\s{,])[a-z-]+:[ \t]*["']?write["']?[ \t]*(?:[,}]|$)|["']?write-all["']?""", re.MULTILINE)
+_SECRET_USE = re.compile(r"secrets\.|^\s*secrets:\s*inherit\b|^\s+environment:", re.MULTILINE)
+
+
+def _uncommented(text: str) -> str:
+    """The text with ``#`` comments cut (a ``#`` inside quotes is rare in these files; cutting it can
+    only make the write rule refuse more)."""
+    return "\n".join(re.sub(r"(^|\s)#.*$", "", line) for line in text.splitlines())
 
 
 def _top_permissions(text: str) -> str:
@@ -64,15 +73,26 @@ def _top_permissions(text: str) -> str:
     return match.group(0) if match else ""
 
 
+def _preamble(text: str) -> str:
+    """Everything outside ``jobs:``; a top-level ``env:`` there reaches every job."""
+    match = re.search(r"^jobs:", text, re.MULTILINE)
+    return text[: match.start()] if match else text
+
+
 def _jobs(text: str) -> list[tuple[str, str]]:
-    """(name, text) of each job under the top-level ``jobs:`` key (two-space indented names)."""
+    """(name, text) of each job under the top-level ``jobs:`` key, at whatever indentation the first
+    job uses."""
     match = re.search(r"^jobs:\s*$", text, re.MULTILINE)
     if not match:
         return []
     body = text[match.end():]
     end = re.search(r"^\S", body, re.MULTILINE)
     body = body[: end.start()] if end else body
-    heads = list(re.finditer(r"^  ([A-Za-z_][\w-]*):\s*$", body, re.MULTILINE))
+    first = re.search(r"^([ \t]+)[A-Za-z_][\w-]*:\s*$", body, re.MULTILINE)
+    if not first:
+        return []
+    indent = re.escape(first.group(1))
+    heads = list(re.finditer(rf"^{indent}([A-Za-z_][\w-]*):\s*$", body, re.MULTILINE))
     return [(h.group(1), body[h.end(): heads[i + 1].start() if i + 1 < len(heads) else len(body)])
             for i, h in enumerate(heads)]
 
@@ -99,10 +119,12 @@ def problems_for(name: str, text: str) -> list[str]:
         env = _ENV_LINE.match(line)
         if env is None or env.group(2) == "run":
             problems.append(f"{name}:{number}: an input, event value or secret is pasted into a script; pass it through env:")
-    if _WRITE.search(_top_permissions(text)):
+    plain = _uncommented(text)
+    if _WRITE.search(_top_permissions(plain)):
         problems.append(f"{name}: write permission at workflow level; give it to one job without secrets")
-    for job, body in _jobs(text):
-        if _WRITE.search(body) and (re.search(r"^\s+environment:", body, re.MULTILINE) or "secrets." in body):
+    inherited = "secrets." in _preamble(plain)
+    for job, body in _jobs(plain):
+        if _WRITE.search(body) and (inherited or _SECRET_USE.search(body)):
             problems.append(f"{name}: job {job} has write permission and an environment or secrets")
     if name.startswith("deploy"):
         if triggers != ["workflow_dispatch"]:
