@@ -209,18 +209,24 @@ def kill_check(reports: list[dict], forced_first: bool = True) -> dict:
     """Plan section 11: one real failure on 4485770 turned into a typed report by a model turn,
     with the pipeline's blockchain.inspect and blockchain.debug requests on the explicit path.
 
-    Only model tool calls that worked count. The model turn forces its first call
-    (``blockchain.inspect``), so calls after the first are reported separately as chosen by the model.
+    Only model tool calls that worked count. The model turn asks for its first call to be forced
+    (``blockchain.inspect``), so with a hosted provider the calls after the first are reported separately
+    as chosen by the model. The runner's llama.cpp server drops the object form of ``tool_choice``, so on
+    provider ``local`` nothing is forced and every call counts as chosen.
     """
+
+    def split(report: dict) -> tuple[int, int]:
+        model_tools = [t for t in report["evidence"]["tool_calls"] if t["by"] == "model"]
+        forced = forced_first and report["written_by"]["provider"] != "local"
+        chosen = model_tools[1:] if forced else model_tools
+        return sum(1 for t in model_tools if t["ok"]), sum(1 for t in chosen if t["ok"])
+
     best = None
     for report in reports:
         tools = report["evidence"]["tool_calls"]
         pipeline_inspect = any(t["by"] == "pipeline" and t["tool"] == "blockchain.inspect" and t["ok"] for t in tools)
         pipeline_debug = any(t["by"] == "pipeline" and t["tool"] == "blockchain.debug" and t["ok"] for t in tools)
-        model_tools = [t for t in tools if t["by"] == "model"]
-        chosen = model_tools[1:] if forced_first else model_tools
-        ok_calls = sum(1 for t in model_tools if t["ok"])
-        chosen_ok = sum(1 for t in chosen if t["ok"])
+        ok_calls, chosen_ok = split(report)
         if report["written_by"]["mode"] == "model" and pipeline_inspect and pipeline_debug and ok_calls:
             result = {
                 "status": "pass",
@@ -238,13 +244,13 @@ def kill_check(reports: list[dict], forced_first: bool = True) -> dict:
     modes = _count(r["written_by"]["mode"] for r in reports)
     errors = [r["written_by"]["model_error"] for r in reports if r["written_by"]["model_error"]]
     calls = [t for r in reports for t in r["evidence"]["tool_calls"] if t["by"] == "model"]
-    ok_calls = sum(1 for t in calls if t["ok"])
+    counted = [split(r) for r in reports]
     return {
         "status": "fail",
-        "reason": (f"modes {modes}, model tool calls {len(calls)} ({ok_calls} worked), "
+        "reason": (f"modes {modes}, model tool calls {len(calls)} ({sum(c[0] for c in counted)} worked), "
                    f"first model error: {errors[0] if errors else None}"),
-        "model_calls_ok": ok_calls,
-        "model_calls_chosen_ok": 0,
+        "model_calls_ok": sum(c[0] for c in counted),
+        "model_calls_chosen_ok": sum(c[1] for c in counted),
     }
 
 

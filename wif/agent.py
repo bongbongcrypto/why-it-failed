@@ -242,9 +242,14 @@ def model_turn(
         verdict_out = _verdict(result.output)
     except AgentOutputValidationError as exc:
         raw_text = str(getattr(exc, "raw_text", "") or "").strip()
-        print(f"first answer did not validate ({len(raw_text)} chars) after "
-              f"{time.monotonic() - started:.0f} s; running the format pass ({format_timeout_seconds:.0f} s budget)")
+        stops = omtrace.stop_reasons(data_root, session_id)
+        print(f"first answer did not validate ({len(raw_text)} chars) after {time.monotonic() - started:.0f} s; "
+              + (f"the runtime stopped the turn ({stops[-1]}), no format pass" if stops
+                 else f"running the format pass ({format_timeout_seconds:.0f} s budget)"))
         try:
+            if stops:
+                # The runtime ended the turn; raw_text is its notice, not a model answer to rewrite.
+                raise _RuntimeStop(stops[-1])
             if not raw_text:
                 raise exc
             with Agent(
@@ -257,6 +262,8 @@ def model_turn(
                 formatted = formatter.run(raw_text[:4000], timeout_seconds=format_timeout_seconds)
             verdict_out = _verdict(formatted.output)
             facts.notes.append(FORMAT_NOTE)
+        except _RuntimeStop as stop:
+            error = f"the runtime stopped the turn before a final answer ({stop})"
         except AgentOutputValidationError as again:
             error = f"model output did not validate: {str(again)[:200]}"
         except Exception as again:  # noqa: BLE001
@@ -281,6 +288,10 @@ def model_turn(
         verdict_out = None
         error = f"model called tools outside the allowlist: {sorted(set(outside))}"
     return verdict_out, error, seconds, calls, outside
+
+
+class _RuntimeStop(Exception):
+    """OpenMinion ended the turn itself (a stop code in the session store)."""
 
 
 def split_model_calls(results: list[dict[str, Any]], allowed: list[str] | tuple[str, ...] = tuple(ALLOWED_TOOLS)
@@ -327,4 +338,13 @@ def _action_of(result: dict[str, Any]) -> str:
             data = None
     if isinstance(data, dict) and data.get("action"):
         return str(data["action"])
+    # A failed call stores no arguments and no action; its error names the operation that failed
+    # (run 44210117835: blockchain.inspect, RPC_UNAVAILABLE, operation chain_read).
+    for details in (
+        (data or {}).get("error_details") if isinstance(data, dict) else None,
+        ((data or {}).get("error") or {}).get("details") if isinstance(data, dict) and isinstance(data.get("error"), dict) else None,
+        result.get("error_details"),
+    ):
+        if isinstance(details, dict) and details.get("operation"):
+            return str(details["operation"])
     return "unknown"

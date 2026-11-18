@@ -122,6 +122,30 @@ def stored_rows(root: Path, session_ids: list[str], *, text_limit: int = 4000, j
     return out
 
 
+def stop_reasons(root: Path, session_id: str) -> list[str]:
+    """The runtime's own stop codes stored on the session's messages (``metadata_json.error_code``),
+    for example ``act_adaptive_duplicate_tool_calls`` when OpenMinion ended a turn that repeated the same
+    tool call. A turn with a stop code has no model answer: its text is the runtime's notice."""
+    out: list[str] = []
+    if not root or not root.exists():
+        return out
+    for database in sorted(root.rglob("*.db")):
+        try:
+            rows = _rows(database)
+        except sqlite3.Error:
+            continue
+        for row in rows:
+            if str(row.get("session_id")) != session_id:
+                continue
+            try:
+                code = (json.loads(row.get("metadata_json") or "{}") or {}).get("error_code")
+            except (json.JSONDecodeError, TypeError, AttributeError):
+                continue
+            if code:
+                out.append(str(code)[:80])
+    return out
+
+
 def tool_results(*roots: Path, session_id: str | None = None, prefix: str | None = None) -> list[dict[str, Any]]:
     """Every tool result the run stored (all tools unless ``prefix`` narrows it). The report needs all
     of them: a call outside the allowlist must be visible, not filtered away."""
