@@ -15,12 +15,26 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import omconfig, pipeline, schema
+from . import logmark, omconfig, pipeline, schema
 from .chain import Explorer, Rpc
 from .registry import load as load_registry
 from .report import build_report, to_markdown
 
 EXPLORER = "https://explorer.cortensor.network"
+
+
+def run_facts() -> dict:
+    """Which Actions run this is, from the runner's own environment (empty outside Actions)."""
+    server = os.environ.get("GITHUB_SERVER_URL", "")
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    run_id = os.environ.get("GITHUB_RUN_ID", "")
+    return {
+        "id": run_id or None,
+        "attempt": os.environ.get("GITHUB_RUN_ATTEMPT") or None,
+        "sha": os.environ.get("GITHUB_SHA") or None,
+        "event": os.environ.get("GITHUB_EVENT_NAME") or None,
+        "url": f"{server}/{repo}/actions/runs/{run_id}" if server and repo and run_id else None,
+    }
 
 
 def _hashes(text: str) -> list[str]:
@@ -36,6 +50,9 @@ def _hashes(text: str) -> list[str]:
 
 
 def explain(args: argparse.Namespace) -> int:
+    # Drawn before anything is read from the chain: see wif/logmark.py.
+    nonce = logmark.new_nonce()
+    print(logmark.nonce_line(nonce), flush=True)
     work = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "wif"
     work.mkdir(parents=True, exist_ok=True)
     data_root = work / "data"
@@ -44,6 +61,13 @@ def explain(args: argparse.Namespace) -> int:
     os.environ["OPENMINION_NO_UPDATE_CHECK"] = "1"
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    from .agent import FORMAT_TIMEOUT_SECONDS, RuntimeGateway, model_turn
+
+    format_timeout = args.format_timeout if args.format_timeout else FORMAT_TIMEOUT_SECONDS
+    too_long = model_budget_problem(no_model=args.no_model, max_failures=args.max_failures,
+                                    model_timeout=args.model_timeout, format_timeout=format_timeout)
+    if too_long:
+        raise SystemExit(too_long)
 
     rpc = Rpc(omconfig.CORTENSOR_RPC)
     if rpc.chain_id() != omconfig.CORTENSOR_CHAIN_ID:
@@ -61,10 +85,14 @@ def explain(args: argparse.Namespace) -> int:
     print(f"head {head}; {len(hashes)} failed transactions to explain; scan {scan}")
 
     config_path, settings = omconfig.build(args.provider, args.model or None, work, model_timeout=int(args.model_timeout))
-    from .agent import RuntimeGateway, model_turn
-
     gateway = RuntimeGateway(config_path)
     reports, problems = [], []
+    printed = 0
+
+    def print_records(tx_hash: str, records: list[dict]) -> None:
+        for record in records:
+            print(logmark.line("RECORD", nonce, {"tx_hash": tx_hash, **record}))
+
     try:
         for index, tx_hash in enumerate(hashes):
             print(f"--- {tx_hash}")
@@ -77,12 +105,18 @@ def explain(args: argparse.Namespace) -> int:
                 problems.append(f"{tx_hash}: {exc}")
                 print("collect failed:", exc)
                 continue
+            finally:
+                print_records(tx_hash, gateway.records[printed:])
+                printed = len(gateway.records)
             model_verdict, model_error, seconds, model_calls, outside = (None, None, None, [], [])
             if not args.no_model:
+                stored: list[dict] = []
                 model_verdict, model_error, seconds, model_calls, outside = model_turn(
                     config_path, facts, verdict, data_root=data_root,
                     session_id=f"wif-{tx_hash[2:14]}-{index}", timeout_seconds=args.model_timeout,
+                    format_timeout_seconds=format_timeout, record=stored,
                 )
+                print_records(tx_hash, stored)
             if outside:
                 problems.append(f"{tx_hash}: model called tools outside the allowlist: {sorted(set(outside))}")
             facts.tool_calls.extend(model_calls)
@@ -98,18 +132,22 @@ def explain(args: argparse.Namespace) -> int:
             reports.append(report)
             (out / f"{tx_hash}.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
             print(json.dumps(report, indent=1))
+            print(logmark.line("REPORT", nonce, report))
     finally:
         gateway.close()
 
     kill = kill_check(reports)
     summary = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "run": run_facts(),
         "chain_id": omconfig.CORTENSOR_CHAIN_ID,
         "head": head,
         "scan": scan,
         "provider": settings["provider"],
         "model": args.model_label or settings["model"],
+        "no_model": bool(args.no_model),
         "reports": len(reports),
+        "tx_hashes": [r["tx_hash"] for r in reports],
         "by_class": _count(r["cause"]["class"] for r in reports),
         "written_by_model": sum(1 for r in reports if r["written_by"]["mode"] == "model"),
         "problems": problems,
@@ -117,6 +155,7 @@ def explain(args: argparse.Namespace) -> int:
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n", encoding="utf-8")
     print("SUMMARY " + json.dumps(summary))
+    print(logmark.line("SUMMARY", nonce, summary))
     step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if step_summary:
         with open(step_summary, "a", encoding="utf-8") as handle:
@@ -130,6 +169,23 @@ def explain(args: argparse.Namespace) -> int:
     if code and args.require_model and kill["status"] != "pass":
         print(f"kill check failed and --require-model is set: {kill['reason']}")
     return code
+
+
+# explain.yml gives the job 90 minutes; setup takes about 5 and the rest is margin. The model turns
+# must end on their own timeouts inside this, or the job is killed before any report is written.
+JOB_MODEL_BUDGET_SECONDS = 4500
+
+
+def model_budget_problem(*, no_model: bool, max_failures: int, model_timeout: float, format_timeout: float) -> str | None:
+    """Why the requested model time cannot fit the job, or None if it can (worst case: every failure
+    uses its whole turn and its whole format pass)."""
+    if no_model:
+        return None
+    worst = max_failures * (model_timeout + format_timeout)
+    if worst > JOB_MODEL_BUDGET_SECONDS:
+        return (f"{max_failures} failure(s) x ({model_timeout:.0f} s turn + {format_timeout:.0f} s format pass) = "
+                f"{worst:.0f} s, over the job's {JOB_MODEL_BUDGET_SECONDS} s model budget; lower model_timeout or max_failures")
+    return None
 
 
 def exit_code(reports: list[dict], problems: list[str], kill: dict, *, require_model: bool) -> int:
@@ -214,6 +270,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--max-failures", type=int, default=2)
     run.add_argument("--lookback-blocks", type=int, default=20000)
     run.add_argument("--model-timeout", type=float, default=900)
+    run.add_argument("--format-timeout", type=float, default=None,
+                     help="seconds for the format pass, which has its own budget (default 900)")
     run.add_argument("--no-model", action="store_true")
     run.add_argument("--require-model", action="store_true",
                      help="exit 1 unless the kill check passes (a model-written report with working tool calls)")

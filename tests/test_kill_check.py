@@ -73,5 +73,25 @@ class ExitCodeTest(unittest.TestCase):
         self.assertEqual(cli.exit_code([], [], {"status": "fail", "reason": "no report"}, require_model=False), 1)
 
 
+class ModelBudgetTest(unittest.TestCase):
+    def test_the_kill_check_run_fits(self):
+        self.assertIsNone(cli.model_budget_problem(no_model=False, max_failures=1, model_timeout=3600, format_timeout=900))
+
+    def test_two_long_turns_do_not_fit(self):
+        problem = cli.model_budget_problem(no_model=False, max_failures=2, model_timeout=2400, format_timeout=900)
+        self.assertEqual(problem, "2 failure(s) x (2400 s turn + 900 s format pass) = 6600 s, over the job's 4500 s "
+                                  "model budget; lower model_timeout or max_failures")
+
+    def test_no_model_has_no_budget(self):
+        self.assertIsNone(cli.model_budget_problem(no_model=True, max_failures=50, model_timeout=3600, format_timeout=900))
+
+    def test_budget_matches_the_workflow_timeout(self):
+        # 90 minutes in explain.yml minus about 5 for setup and the margin.
+        from pathlib import Path
+        text = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "explain.yml").read_text(encoding="utf-8")
+        self.assertIn("timeout-minutes: 90", text)
+        self.assertLessEqual(cli.JOB_MODEL_BUDGET_SECONDS + 5 * 60, 90 * 60)
+
+
 if __name__ == "__main__":
     unittest.main()
