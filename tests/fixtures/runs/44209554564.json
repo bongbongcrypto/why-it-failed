@@ -1,0 +1,23 @@
+{
+ "job": {
+  "completed_at": "2026-11-18T00:39:52Z",
+  "conclusion": "success",
+  "id": 134484127529,
+  "name": "explain",
+  "started_at": "2026-11-18T00:39:10Z",
+  "status": "completed"
+ },
+ "run": {
+  "conclusion": "success",
+  "created_at": "2026-11-18T00:39:04Z",
+  "event": "workflow_dispatch",
+  "head_branch": "main",
+  "head_sha": "5a1d27c79b3b9dcce6fa768d7946150099e909ff",
+  "html_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/44209554564",
+  "id": 44209554564,
+  "name": "explain",
+  "path": ".github/workflows/explain.yml",
+  "run_attempt": 1,
+  "status": "completed"
+ }
+}

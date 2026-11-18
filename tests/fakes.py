@@ -4,7 +4,10 @@ Each fixture under tests/fixtures/cortensor/ was captured read-only from chain
 4485770 on 2026-11-17: the transaction, its receipt, the explorer's decoded
 revert, and two eth_call results (the block before the failure, and latest).
 The fake tool answers carry the same shapes as blockchain.inspect and
-blockchain.debug at OpenMinion 0.1.22 (tools/blockchain/runtime.py, debug.py).
+blockchain.debug at OpenMinion 0.1.22 (tools/blockchain/runtime.py, debug.py),
+after wif.agent.unwrap. tests/fixtures/openminion/ holds runtime answers
+recorded in Actions (WIF_RECORD lines), checked against these shapes in
+tests/test_recorded_tools.py.
 """
 
 from __future__ import annotations
@@ -78,7 +81,14 @@ class FixtureGateway:
         if tool == "blockchain.debug" and action == "decode_calldata":
             if self.decode_with is None:
                 return {"ok": False, "state": "failed", "error": {"code": "FEATURE_UNAVAILABLE", "message": "not recorded", "retryable": False, "details": {}}}
-            return {"ok": True, "state": "succeeded", "action": "decode_calldata", "function_signature": "", "arguments": self.decode_with(args["function_abi"], args["data"])}
+            # The shape unwrap() makes of the recorded runtime answer
+            # (tests/fixtures/openminion/decode_calldata_0x8b31a892.json): the values sit in data.arguments.
+            return {"ok": True, "state": "succeeded", "data": {
+                "action": "decode_calldata",
+                "arguments": self.decode_with(args["function_abi"], args["data"]),
+                "function_signature": "",
+                "state": "succeeded",
+            }}
         if tool == "blockchain.debug" and action == "simulate_call":
             block = args["block_identifier"]
             if block == "latest":
