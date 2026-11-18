@@ -138,6 +138,16 @@ class ModelTurnTest(unittest.TestCase):
         self.assertIn("outside the allowlist", error)
         self.assertEqual([c["tool"] for c in calls], ["blockchain.inspect", "exec.run"])
 
+    def test_a_blockchain_tool_in_the_format_pass_is_outside_its_empty_allowlist(self):
+        # The format pass is given no tools (SPEC section 6). A blockchain.inspect call stored under its
+        # session is outside its own allowlist even though the first turn may use it (review 1118 finding 4).
+        (verdict_out, error, _, calls, outside), _, _ = self.turn(main_tools=[RECEIPT], format_tools=[dict(RECEIPT, call_id="c5")],
+                                                                timeout_seconds=600)
+        self.assertEqual(outside, ["blockchain.inspect"])
+        self.assertIsNone(verdict_out)
+        self.assertIn("outside the allowlist", error)
+        self.assertEqual(len(calls), 2)
+
     def test_format_pass_keeps_its_own_budget_after_a_long_first_turn(self):
         # The first turn used 3550 of 3600 seconds; the format pass still needs room for a request,
         # which took more than a minute on the slow runner.

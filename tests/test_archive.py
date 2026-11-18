@@ -1,6 +1,7 @@
 """The archive: reports read from a run's own log, kept on the data branch with an index, a board of the
 last hour and a run ledger. The first tests replay a real no-model run (tests/fixtures/runs/)."""
 
+import contextlib
 import copy
 import io
 import json
@@ -103,8 +104,11 @@ class RecordedRunTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             run_file = Path(tmp) / "run.json"
             run_file.write_text(json.dumps({"run": dict(SAVED["run"], id=1), "job": SAVED["job"]}), encoding="utf-8")
-            code = cli.main(["archive", "--data", str(Path(tmp) / "data"), "--log-file", str(LOG), "--run-file", str(run_file), "--no-rpc"])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = cli.main(["archive", "--data", str(Path(tmp) / "data"), "--log-file", str(LOG), "--run-file", str(run_file), "--no-rpc"])
             self.assertEqual(code, 1)
+            self.assertIn("not archived: the summary names run '44209554564', not 1", out.getvalue())
             self.assertFalse((Path(tmp) / "data" / "index.json").exists())
 
 
@@ -147,6 +151,13 @@ class TrustTest(unittest.TestCase):
         reports, _, refused = archive.check_run(logmark.parse(log_for("5", [bad])), {"id": 5})
         self.assertEqual(reports, [])
         self.assertTrue(refused[0].startswith(f"{TX}: schema errors"))
+
+    def test_the_same_transaction_twice_in_one_run_keeps_the_model_report(self):
+        # Review 1118 finding 7: --tx-hashes TX,TX, the first turn model-written, the second rules.
+        model = model_written(self.report, "2026-11-18T00:39:00Z")
+        reports, _, refused = archive.check_run(logmark.parse(log_for("5", [model, self.report], tx_hashes=[TX, TX])), {"id": 5})
+        self.assertEqual([r["written_by"]["mode"] for r in reports], ["model"])
+        self.assertEqual(refused, [])
 
     def test_a_named_report_missing_from_the_log_is_listed(self):
         missing = "0x" + "ef" * 32
@@ -194,6 +205,39 @@ class MergeTest(unittest.TestCase):
         self.assertIsNone(files(self.root)["index.json"]["entries"][0]["block_time"])
         self.add("2", self.report, "2026-11-18T00:41:00Z", "2026-11-18T00:42:00Z", stamps={BLOCK: 1794962100})
         self.assertEqual(files(self.root)["index.json"]["entries"][0]["block_time"], "2026-11-18T00:35:00Z")
+
+
+    def test_the_board_ends_at_the_latest_finished_run_not_the_latest_created(self):
+        # Review 1118 finding 8: run A created 00:00 and re-run until 03:00, run B created 01:00, done 01:05.
+        self.add("2", self.report, "2026-11-18T01:00:00Z", "2026-11-18T01:05:00Z")
+        self.add("1", self.report, "2026-11-18T00:00:00Z", "2026-11-18T03:00:00Z")
+        self.assertEqual(files(self.root)["board.json"]["window_end"], "2026-11-18T03:00:00Z")
+        self.assertEqual(files(self.root)["board.json"]["latest_run"]["run_id"], "1")
+
+
+class CatchUpTest(unittest.TestCase):
+    """Review 1118 finding 5: a cancelled archive run must not lose a run for good. Each archive run
+    also archives the finished explain runs the ledger does not have yet."""
+
+    class Hub:
+        def __init__(self, runs):
+            self.runs, self.asked = runs, []
+
+        def get(self, path):
+            self.asked.append(path)
+            return {"workflow_runs": self.runs}
+
+    def test_finished_explain_runs_missing_from_the_ledger(self):
+        runs = [{"id": 3, "run_attempt": 1}, {"id": 2, "run_attempt": 1}, {"id": 1, "run_attempt": 2}]
+        hub = self.Hub(runs)
+        ledger = {"runs": [{"run_id": "2", "attempt": 1}, {"run_id": "1", "attempt": 1}]}
+        self.assertEqual(archive.missing_runs(hub, ledger, limit=10), ["3", "1"])
+        self.assertEqual(hub.asked, ["actions/workflows/explain.yml/runs?branch=main&status=completed&per_page=10"])
+
+    def test_the_limit_is_kept_small(self):
+        hub = self.Hub([])
+        archive.missing_runs(hub, {"runs": []}, limit=500)
+        self.assertTrue(hub.asked[0].endswith("per_page=20"))
 
 
 class BoardTest(unittest.TestCase):

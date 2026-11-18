@@ -110,6 +110,33 @@ class PrintedLineTest(unittest.TestCase):
         parsed = logmark.parse(as_job_log([logmark.nonce_line(NONCE), line]))
         self.assertEqual(len(parsed["reports"]), 1)
 
+    def test_a_long_report_is_split_and_put_back_whole(self):
+        # A string argument of 60,000 ASCII characters passes the decode budget and the schema; the
+        # report must still reach the archive whole (review 1118 finding 1).
+        report = {"tx_hash": "0x" + "ab" * 32, "call": {"arguments": [{"value": "a b " * 40000}]}}
+        out = logmark.lines("REPORT", NONCE, report)
+        self.assertGreater(len(out), 1)
+        self.assertTrue(all(len(x) <= logmark.MAX_LINE + 100 for x in out))
+        self.assertTrue(all(not x.endswith(" ") for x in out))
+        parsed = logmark.parse(as_job_log([logmark.nonce_line(NONCE)] + out + logmark.lines("SUMMARY", NONCE, {"reports": 1})))
+        self.assertEqual(parsed["reports"], [report])
+        self.assertEqual(parsed["summaries"], [{"reports": 1}])
+        self.assertEqual(parsed["unreadable"], 0)
+
+    def test_a_short_payload_is_one_ordinary_line(self):
+        self.assertEqual(logmark.lines("REPORT", NONCE, {"a": 1}), [logmark.line("REPORT", NONCE, {"a": 1})])
+
+    def test_a_split_payload_with_a_missing_part_is_unreadable(self):
+        out = logmark.lines("REPORT", NONCE, {"blob": "z" * 150000})
+        parsed = logmark.parse(as_job_log([logmark.nonce_line(NONCE)] + out[:-1]))
+        self.assertEqual((parsed["reports"], parsed["unreadable"]), ([], 1))
+
+    def test_parts_with_another_nonce_are_ignored(self):
+        out = logmark.lines("REPORT", OTHER, {"blob": "z" * 150000})
+        parsed = logmark.parse(as_job_log([logmark.nonce_line(NONCE)] + out))
+        self.assertEqual(parsed["reports"], [])
+        self.assertEqual(parsed["ignored"], len(out))
+
     def test_unknown_kind_is_refused(self):
         with self.assertRaises(ValueError):
             logmark.line("NONCE", NONCE, {})

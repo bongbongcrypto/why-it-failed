@@ -121,6 +121,42 @@ class GuardTest(unittest.TestCase):
         two = GOOD + "  store:\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n    steps:\n      - run: echo hi\n"
         self.assertEqual(guard.problems_for("sample.yml", two), [])
 
+    def test_other_yaml_forms_of_write_next_to_a_secret(self):
+        # Review 1118 finding 2: quoted values, comments, flow mappings and deeper job indentation.
+        base = GOOD.replace("    runs-on: ubuntu-24.04", "    runs-on: ubuntu-24.04\n    PERMS")
+        forms = {
+            "quoted": "permissions:\n      contents: \"write\"",
+            "single quoted": "permissions:\n      contents: 'write'",
+            "comment": "permissions:\n      contents: write # push reports",
+            "flow": "permissions: {contents: write}",
+            "flow quoted": "permissions: { actions: read, contents: \"write\" }",
+            "write-all quoted": "permissions: \"write-all\"",
+        }
+        for label, form in forms.items():
+            with self.subTest(label):
+                self.assertEqual(guard.problems_for("sample.yml", base.replace("PERMS", form)),
+                                 ["sample.yml: job work has write permission and an environment or secrets"])
+
+    def test_jobs_indented_by_four_spaces(self):
+        bad = GOOD.replace("    runs-on: ubuntu-24.04", "    runs-on: ubuntu-24.04\n    permissions:\n      contents: write")
+        lines = bad.split("jobs:\n", 1)
+        bad = lines[0] + "jobs:\n" + "\n".join(("  " + x) if x else x for x in lines[1].split("\n"))
+        self.assertEqual(guard.problems_for("sample.yml", bad),
+                         ["sample.yml: job work has write permission and an environment or secrets"])
+
+    def test_a_secret_in_the_workflow_env_reaches_every_job(self):
+        # Review 1118 finding 3: a top-level env: is inherited by every job.
+        top = GOOD.replace("concurrency:\n", "env:\n  KEY: ${{ secrets.SOME_KEY }}\nconcurrency:\n")
+        top = top.replace("          KEY: ${{ secrets.SOME_KEY }}\n", "")
+        bad = top.replace("    runs-on: ubuntu-24.04", "    runs-on: ubuntu-24.04\n    permissions:\n      contents: write")
+        self.assertEqual(guard.problems_for("sample.yml", bad),
+                         ["sample.yml: job work has write permission and an environment or secrets"])
+
+    def test_inherited_secrets_of_a_called_workflow(self):
+        two = GOOD + "  call:\n    permissions:\n      contents: write\n    uses: ./.github/workflows/other.yml\n    secrets: inherit\n"
+        self.assertIn("sample.yml: job call has write permission and an environment or secrets",
+                      guard.problems_for("sample.yml", two))
+
     def test_repository_workflows_pass(self):
         self.assertEqual(guard.main(), 0)
 
