@@ -1,0 +1,42 @@
+{
+ "chain_id": 4485770,
+ "counts": {
+  "by_class": {
+   "not_registered": 1
+  },
+  "confirmed_at_block": 0,
+  "confirmed_at_block_share": 0.0,
+  "failures_explained": 1,
+  "state_check": {
+   "same_revert_at_latest": 1
+  },
+  "written_by_model": 0,
+  "written_by_model_share": 0.0,
+  "written_by_rules": 1
+ },
+ "entries": [
+  {
+   "block_number": 2840984,
+   "block_time": "2026-11-17T09:58:27Z",
+   "cause_class": "not_registered",
+   "contract_name": "CognitiveLevel",
+   "explorer_url": "https://explorer.cortensor.network/tx/0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211",
+   "method": "reportTaskCompletion",
+   "model": null,
+   "provider": null,
+   "report_generated_at": "2026-11-18T00:39:49Z",
+   "report_path": "reports/0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211.json",
+   "revert_kind": "error_string",
+   "rule": "R01-not-registered",
+   "run_id": "44209554564",
+   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/44209554564",
+   "state_check": "same_revert_at_latest",
+   "tx_hash": "0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211",
+   "who": "sender",
+   "written_by": "rules"
+  }
+ ],
+ "schema": "why-it-failed/archive-index/v1",
+ "since": "2026-11-18T00:39:04Z",
+ "updated_at": "2026-11-18T00:52:20Z"
+}

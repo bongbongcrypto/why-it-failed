@@ -1,0 +1,123 @@
+{
+ "action": {
+  "what_to_do": "Register the account the call names (or the sender) before calling again, or stop sending this call for an account that is not registered.",
+  "who": "sender",
+  "who_address": "0x81a1fcd75d3ceb240011a3e8cfb04c2455aa6d1d"
+ },
+ "block_number": 2840984,
+ "call": {
+  "abi_source": "abi/cortensor/cor_cognetive_level.json",
+  "arguments": [
+   {
+    "name": "nodeAddress",
+    "type": "address",
+    "value": "0x0000000000000000000000000000000000000000"
+   },
+   {
+    "name": "level",
+    "type": "uint8",
+    "value": "0"
+   },
+   {
+    "name": "success",
+    "type": "bool",
+    "value": false
+   },
+   {
+    "name": "tokenCount",
+    "type": "uint256",
+    "value": "0"
+   }
+  ],
+  "contract_name": "CognitiveLevel",
+  "decoded_by": "blockchain.debug",
+  "method": "reportTaskCompletion",
+  "selector": "0xbf419393",
+  "signature": "reportTaskCompletion(address,uint8,bool,uint256)"
+ },
+ "cause": {
+  "class": "not_registered",
+  "rule": "R01-not-registered",
+  "summary": "The call reportTaskCompletion on CognitiveLevel reverted with \"CL: Node not registered\". Cause class: not registered."
+ },
+ "chain_id": 4485770,
+ "evidence": {
+  "explorer_url": "https://explorer.cortensor.network/tx/0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211",
+  "simulations": [
+   {
+    "block": "2840983",
+    "outcome": "state_missing",
+    "reason": "missing trie node (state pruned)",
+    "via": "blockchain.debug"
+   },
+   {
+    "block": "latest",
+    "outcome": "reverted",
+    "reason": "CL: Node not registered",
+    "via": "blockchain.debug"
+   }
+  ],
+  "state_check": "same_revert_at_latest",
+  "tool_calls": [
+   {
+    "action": "transaction",
+    "by": "pipeline",
+    "ok": true,
+    "tool": "blockchain.inspect"
+   },
+   {
+    "action": "receipt",
+    "by": "pipeline",
+    "ok": true,
+    "tool": "blockchain.inspect"
+   },
+   {
+    "action": "decode_calldata",
+    "by": "pipeline",
+    "ok": true,
+    "tool": "blockchain.debug"
+   },
+   {
+    "action": "simulate_call",
+    "by": "pipeline",
+    "ok": false,
+    "tool": "blockchain.debug"
+   },
+   {
+    "action": "simulate_call",
+    "by": "pipeline",
+    "ok": false,
+    "tool": "blockchain.debug"
+   }
+  ]
+ },
+ "from": "0x81a1fcd75d3ceb240011a3e8cfb04c2455aa6d1d",
+ "gas": {
+  "all_used": false,
+  "limit": 15000000,
+  "used": 66341
+ },
+ "generated_at": "2026-11-18T00:39:49Z",
+ "limits": [
+  "The state at the failure's block is no longer kept by the public RPC. Re-running the call now gives the same revert, so the condition still holds today; that it was also the cause then is inferred from the matching revert text.",
+  "The contract name is inferred from matching method IDs; no protocol contract on this chain is verified on the explorer.",
+  "Only the top-level call is examined; the public RPC offers no trace methods, so an inner call that reverted is not identified.",
+  "The failure is 4161 blocks old; the public RPC keeps state for about 127 blocks."
+ ],
+ "revert": {
+  "data": null,
+  "kind": "error_string",
+  "reason": "CL: Node not registered",
+  "source": "explorer"
+ },
+ "schema": "why-it-failed/report/v1",
+ "to": "0xb9de2aa9b1e7f5615906e2ba1f9cdbf0b3edf175",
+ "tx_hash": "0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211",
+ "written_by": {
+  "mode": "rules",
+  "model": null,
+  "model_error": null,
+  "model_seconds": null,
+  "provider": null
+ }
+}

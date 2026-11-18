@@ -1,0 +1,22 @@
+{
+ "block_time_unknown": 0,
+ "by_class": [],
+ "counts_only": "failures the archived runs explained, by the time of their block",
+ "empty": true,
+ "empty_text": "No failures in the last hour.",
+ "failures": 0,
+ "latest_run": {
+  "job_completed_at": "2026-11-18T00:39:52Z",
+  "kill_check": "fail",
+  "model": null,
+  "no_model": true,
+  "provider": null,
+  "run_id": "44209554564",
+  "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/44209554564",
+  "written_by_model": 0
+ },
+ "schema": "why-it-failed/board/v1",
+ "window_end": "2026-11-18T00:39:52Z",
+ "window_minutes": 60,
+ "window_start": "2026-11-17T23:39:52Z"
+}
