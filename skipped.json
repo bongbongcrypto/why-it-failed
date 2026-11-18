@@ -1,0 +1,40 @@
+{
+ "runs": [
+  {
+   "attempt": "1",
+   "reason": "the log has no marked summary (a run from before wif/logmark.py, or one that did not finish)",
+   "run_id": "44111235899"
+  },
+  {
+   "attempt": "1",
+   "reason": "the log has no marked summary (a run from before wif/logmark.py, or one that did not finish)",
+   "run_id": "44108597054"
+  },
+  {
+   "attempt": "1",
+   "reason": "the log has no marked summary (a run from before wif/logmark.py, or one that did not finish)",
+   "run_id": "44093117297"
+  },
+  {
+   "attempt": "1",
+   "reason": "the log has no marked summary (a run from before wif/logmark.py, or one that did not finish)",
+   "run_id": "44089811603"
+  },
+  {
+   "attempt": "1",
+   "reason": "the log has no marked summary (a run from before wif/logmark.py, or one that did not finish)",
+   "run_id": "44085080699"
+  },
+  {
+   "attempt": "1",
+   "reason": "the log has no marked summary (a run from before wif/logmark.py, or one that did not finish)",
+   "run_id": "44081486923"
+  },
+  {
+   "attempt": "1",
+   "reason": "the log has no marked summary (a run from before wif/logmark.py, or one that did not finish)",
+   "run_id": "44081249966"
+  }
+ ],
+ "schema": "why-it-failed/skipped-runs/v1"
+}
