@@ -3,7 +3,7 @@
 import copy
 import unittest
 
-from wif.agent import unwrap
+from wif.agent import RuntimeGateway, unwrap
 
 RUNTIME_META = {
     "model_tool_name": "blockchain.inspect",
@@ -47,6 +47,32 @@ SIM_REVERTED = {
         },
     },
 }
+
+
+class GatewayRecordTest(unittest.TestCase):
+    def gateway(self, payload):
+        gateway = object.__new__(RuntimeGateway)  # no OpenMinion runtime: _execute is replaced
+        gateway._execute = lambda **kwargs: (200, copy.deepcopy(payload), None)
+        gateway.runtime, gateway.session_id, gateway.count, gateway.records = None, "wif-pipeline", 0, []
+        return gateway
+
+    def test_every_request_and_its_raw_response_are_kept(self):
+        gateway = self.gateway(SIM_REVERTED)
+        result = gateway("blockchain.debug", {"action": "simulate_call", "block_identifier": "latest", "error_abis": [{}, {}, {}]})
+        self.assertEqual(result["error"]["code"], "SIMULATION_REVERTED")
+        self.assertEqual(gateway.records, [{
+            "kind": "tool_response",
+            "tool": "blockchain.debug",
+            "arguments": {"action": "simulate_call", "block_identifier": "latest", "error_abis": 3},
+            "status": 200,
+            "response": SIM_REVERTED,
+        }])
+
+    def test_a_tool_outside_the_two_is_refused_before_any_request(self):
+        gateway = self.gateway(RECEIPT_OK)
+        with self.assertRaises(ValueError):
+            gateway("exec.run", {"command": "env"})
+        self.assertEqual((gateway.count, gateway.records), (0, []))
 
 
 class UnwrapTest(unittest.TestCase):

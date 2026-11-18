@@ -55,6 +55,29 @@ class TraceTest(unittest.TestCase):
             ])
             self.assertEqual(outside, ["fetch.url"])
 
+    def test_stored_rows_of_the_asked_sessions_as_stored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store(root)
+            rows = omtrace.stored_rows(root, ["wif-b", "wif-missing"])
+            self.assertEqual(len(rows), 1)
+            self.assertEqual((rows[0]["kind"], rows[0]["database"], rows[0]["table"]), ("store_row", "sessions.db", "messages"))
+            self.assertEqual(rows[0]["row"]["role"], "assistant")
+            self.assertEqual(json.loads(rows[0]["row"]["metadata_json"])["tool_results"][0]["tool_name"], "blockchain.debug")
+
+    def test_stored_rows_cut_long_text_and_mark_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            connection = sqlite3.connect(root / "brain.db")
+            connection.execute("CREATE TABLE turns (turn_id TEXT, session_id TEXT, role TEXT, content TEXT, meta_json TEXT)")
+            connection.execute("INSERT INTO turns VALUES ('t1', 'wif-a', 'assistant', ?, ?)", ("y" * 5000, json.dumps({"k": "z" * 60})))
+            connection.commit()
+            connection.close()
+            rows = omtrace.stored_rows(root, ["wif-a"], text_limit=100, json_limit=50)
+            self.assertEqual(rows[0]["table"], "turns")
+            self.assertEqual(rows[0]["row"]["content"], "y" * 100 + "[cut, 5000 chars]")
+            self.assertTrue(rows[0]["row"]["meta_json"].endswith("[cut, 69 chars]"))
+
     def test_describe_shows_shape_not_text(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

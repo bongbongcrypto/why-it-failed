@@ -75,6 +75,53 @@ def describe(root: Path, session_id: str | None = None, limit: int = 40) -> list
     return lines
 
 
+STORED_TABLES = ("messages", "turns")
+
+
+def _kept(key: str, value: Any, text_limit: int, json_limit: int) -> Any:
+    if isinstance(value, (bytes, memoryview)):
+        return f"<{len(bytes(value))} bytes>"
+    if isinstance(value, str):
+        limit = json_limit if key.endswith("_json") else text_limit
+        if len(value) > limit:
+            return value[:limit] + f"[cut, {len(value)} chars]"
+    return value
+
+
+def stored_rows(root: Path, session_ids: list[str], *, text_limit: int = 4000, json_limit: int = 50_000) -> list[dict[str, Any]]:
+    """Every row the run stored for these sessions in the message and turn tables, as stored (long
+    text is cut and marked). The job log prints them so the recorded shapes can become test fixtures."""
+    wanted = {str(s) for s in session_ids}
+    out: list[dict[str, Any]] = []
+    if not root or not root.exists():
+        return out
+    for database in sorted(root.rglob("*.db")):
+        name = database.relative_to(root).as_posix()
+        try:
+            connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
+            connection.row_factory = sqlite3.Row
+            try:
+                tables = {r[0] for r in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                for table in STORED_TABLES:
+                    if table not in tables:
+                        continue
+                    for row in connection.execute(f'SELECT * FROM "{table}"'):
+                        row = dict(row)
+                        if str(row.get("session_id")) not in wanted:
+                            continue
+                        out.append({
+                            "kind": "store_row",
+                            "database": name,
+                            "table": table,
+                            "row": {k: _kept(k, v, text_limit, json_limit) for k, v in row.items()},
+                        })
+            finally:
+                connection.close()
+        except sqlite3.Error as exc:
+            out.append({"kind": "store_error", "database": name, "error": type(exc).__name__})
+    return out
+
+
 def tool_results(*roots: Path, session_id: str | None = None, prefix: str | None = None) -> list[dict[str, Any]]:
     """Every tool result the run stored (all tools unless ``prefix`` narrows it). The report needs all
     of them: a call outside the allowlist must be visible, not filtered away."""

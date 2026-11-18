@@ -94,7 +94,7 @@ A method ID with no match is shown as the raw ID and its arguments are not decod
 
 The model writes only `cause.summary`, `action.who`, `action.who_address` and `action.what_to_do`. If its
 answer after the tool calls is prose instead of the typed object, a second model turn with no tools rewrites
-it into the typed object once, and the report's `limits` say so. The answer is dropped (and the rule text used, with the reason in `written_by.model_error`) if it:
+it into the typed object once, with its own time budget (900 s), and the report's `limits` say so. The answer is dropped (and the rule text used, with the reason in `written_by.model_error`) if it:
 
 - names an address that is not the sender, the target or an address argument of the call;
 - uses `named_account` for an address that is not an address argument;
@@ -105,6 +105,7 @@ it into the typed object once, and the report's `limits` say so. The answer is d
   USDC, USDT, DAI, LAB; "0 tokens" is a count, not an amount), or contains a link (`http(s)://`, `www.`, a bare domain or `name.tld/path`);
 - is shorter than 10 or longer than 600 characters;
 - comes from a turn in which the model called any tool outside its allowlist (the run then also fails).
+  Both turns count: the rewrite turn is stored under its own session and read back the same way.
 
 An address named through `named_account` comes from the call's own arguments, which the sender wrote. The
 report says so in a limit line: the account is named in the call, not verified as responsible.
@@ -125,7 +126,7 @@ signer; the model turn is limited to `blockchain.inspect` and `blockchain.debug`
 tool allowlist (`audit` workflow, `allowlist` job, checks the refusal at the pinned version). OpenMinion
 0.1.22 still loads its other tool families (about 109 tools); its config has no switch to leave them out,
 so the allowlist is the limit, and every model tool call is read back from the session store and checked
-against it after the turn. Only the chosen provider's key is passed to the explain step. The test contract
+against it after the turn (the rewrite turn has an empty allowlist and is read back too). Only the chosen provider's key is passed to the explain step. The test contract
 on Arbitrum Sepolia is deployed by a separate workflow with a testnet-only key that the explain job never
 sees; that workflow refuses a key whose address is not the repo variable `TESTNET_DEPLOYER_ADDRESS`, that
 was ever used on Arbitrum One or Ethereum, or that holds more than 0.2 test ETH.

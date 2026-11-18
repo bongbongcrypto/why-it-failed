@@ -62,9 +62,21 @@ FORMAT_NOTE = (
     "typed answer."
 )
 
+# The format pass has its own budget, so a first turn that used most of its time still leaves room for
+# the rewrite (one request took more than a minute on the slow 2-CPU runner).
+FORMAT_TIMEOUT_SECONDS = 900.0
+
+
+def format_session_id(session_id: str) -> str:
+    return f"{session_id}-format"
+
 
 class RuntimeGateway:
-    """Direct tool requests through OpenMinion's runtime tool executor."""
+    """Direct tool requests through OpenMinion's runtime tool executor.
+
+    Every request and the runtime's raw response are kept in ``records`` (the job log prints them as
+    recorded shapes for the tests); ``error_abis`` is kept as a count only.
+    """
 
     def __init__(self, config_path: Path, session_id: str = "wif-pipeline") -> None:
         from openminion import APIRuntime
@@ -74,6 +86,7 @@ class RuntimeGateway:
         self.runtime = APIRuntime.from_config_path(str(config_path))
         self.session_id = session_id
         self.count = 0
+        self.records: list[dict[str, Any]] = []
 
     def __call__(self, tool: str, args: dict[str, Any]) -> dict[str, Any]:
         if tool not in ALLOWED_TOOLS:
@@ -88,6 +101,8 @@ class RuntimeGateway:
             target="why-it-failed",
             requested_session_id=self.session_id,
         )
+        kept_args = {k: (len(v) if k == "error_abis" and isinstance(v, list) else v) for k, v in args.items()}
+        self.records.append({"kind": "tool_response", "tool": tool, "arguments": kept_args, "status": status, "response": payload})
         return unwrap(payload)
 
     def close(self) -> None:
@@ -195,13 +210,16 @@ def model_turn(
     data_root: Path,
     session_id: str,
     timeout_seconds: float = 900,
+    format_timeout_seconds: float = FORMAT_TIMEOUT_SECONDS,
     force_first_tool: bool = True,
+    record: list[dict[str, Any]] | None = None,
 ) -> tuple[ModelVerdict | None, str | None, float, list[dict[str, Any]], list[str]]:
-    """Run one model turn.
+    """Run one model turn, and the format pass if its answer was prose.
 
     Returns (verdict or None, error or None, seconds, model tool calls, names of tools called outside
-    the allowlist). Every tool call the run stored is read back; if any is outside the allowlist the
-    model's answer is dropped and the call is listed in the report.
+    the allowlist). Every tool call stored under either turn's session is read back; if any is outside
+    the allowlist the model's answer is dropped and the call is listed in the report. ``record``, if
+    given, receives the stored rows of both sessions.
     """
     from openminion import Agent, AgentOutputValidationError, ProviderError
 
@@ -210,6 +228,7 @@ def model_turn(
     started = time.monotonic()
     error: str | None = None
     verdict_out: ModelVerdict | None = None
+    format_session = format_session_id(session_id)
     try:
         with Agent(
             config_path=str(config_path),
@@ -223,8 +242,8 @@ def model_turn(
         verdict_out = _verdict(result.output)
     except AgentOutputValidationError as exc:
         raw_text = str(getattr(exc, "raw_text", "") or "").strip()
-        print(f"first answer did not validate ({len(raw_text)} chars); running the format pass")
-        remaining = max(60.0, timeout_seconds - (time.monotonic() - started))
+        print(f"first answer did not validate ({len(raw_text)} chars) after "
+              f"{time.monotonic() - started:.0f} s; running the format pass ({format_timeout_seconds:.0f} s budget)")
         try:
             if not raw_text:
                 raise exc
@@ -233,9 +252,9 @@ def model_turn(
                 instructions=FORMAT_INSTRUCTIONS,
                 tools=[],
                 output_type=answer_type,
-                session_id=f"{session_id}-format",
+                session_id=format_session,
             ) as formatter:
-                formatted = formatter.run(raw_text[:4000], timeout_seconds=remaining)
+                formatted = formatter.run(raw_text[:4000], timeout_seconds=format_timeout_seconds)
             verdict_out = _verdict(formatted.output)
             facts.notes.append(FORMAT_NOTE)
         except AgentOutputValidationError as again:
@@ -247,9 +266,14 @@ def model_turn(
     except Exception as exc:  # noqa: BLE001 - a failed turn is reported, never hidden
         error = f"model turn failed: {type(exc).__name__}: {str(exc)[:200]}"
     seconds = time.monotonic() - started
-    for line in omtrace.describe(data_root, session_id):
-        print("trace", line)
-    calls, outside = split_model_calls(omtrace.tool_results(data_root, session_id=session_id, prefix=None))
+    sessions = [session_id, format_session]
+    for sid in sessions:
+        for line in omtrace.describe(data_root, sid):
+            print("trace", sid, line)
+    results = [r for sid in sessions for r in omtrace.tool_results(data_root, session_id=sid, prefix=None)]
+    calls, outside = split_model_calls(results)
+    if record is not None:
+        record.extend(omtrace.stored_rows(data_root, sessions))
     if outside:
         verdict_out = None
         error = f"model called tools outside the allowlist: {sorted(set(outside))}"
