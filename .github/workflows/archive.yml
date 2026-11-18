@@ -1,0 +1,81 @@
+name: archive
+
+# Copies the reports of one finished explain run into the data branch: reports/<tx>.json, index.json,
+# board.json (the last hour by cause class) and runs.json (the run ledger). The reports are read from
+# that run's own job log (marked lines, wif/logmark.py), so nothing passes between the two jobs but the
+# log GitHub keeps. This job holds no environment and no secret: it is the only one that can push,
+# and it can push only the data branch it builds. Started by hand; chained to explain after the owner
+# approves a schedule.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Id of a finished explain run on main"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archive
+  cancel-in-progress: true
+
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      PYTHONUNBUFFERED: "1"
+      RUN_ID: ${{ inputs.run_id }}
+      TOKEN: ${{ github.token }}
+    steps:
+      - name: Fetch repository
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}" \
+            git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %s'
+
+      - name: Fetch the data branch
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          data="${RUNNER_TEMP}/data"
+          git init -q "$data"
+          cd "$data"
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          if GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}" \
+              git ls-remote --exit-code --heads origin data > /dev/null; then
+            GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}" \
+              git fetch -q --depth 1 origin data
+            git checkout -q -b data FETCH_HEAD
+          else
+            git checkout -q --orphan data
+          fi
+
+      - name: Archive the run
+        run: python3 -m wif archive --run-id "$RUN_ID" --data "${RUNNER_TEMP}/data"
+
+      - name: Push the data branch
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          cd "${RUNNER_TEMP}/data"
+          git add -- index.json board.json runs.json reports
+          if git diff --cached --quiet; then
+            echo "nothing new"
+            exit 0
+          fi
+          git -c user.name="why-it-failed archive" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "archive: run ${RUN_ID}"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}" \
+            git push -q origin HEAD:refs/heads/data
+          git log -1 --stat --format='%H %s' | tail -n 20

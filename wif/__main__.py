@@ -1,8 +1,11 @@
-"""Command line: ``python -m wif explain`` (runs inside the Actions job).
+"""Command line, run inside Actions jobs.
 
-Finds failed transactions on chain 4485770 (given hashes, or a scan back from
-the head), collects facts through OpenMinion's tools, classifies them, runs a
-model turn per failure, and writes typed reports plus a run summary.
+``python -m wif explain`` finds failed transactions on chain 4485770 (given hashes, or a scan back
+from the head), collects facts through OpenMinion's tools, classifies them, runs a model turn per
+failure, and writes typed reports plus a run summary.
+
+``python -m wif archive`` copies the reports of one finished explain run, read from that run's own
+log, into the data branch checkout (``wif/archive.py``). It needs no model, key or OpenMinion.
 """
 
 from __future__ import annotations
@@ -259,6 +262,33 @@ def pipeline_scan(rpc: Rpc, head: int, lookback: int, want: int):
     return receipts, stats
 
 
+def archive(args: argparse.Namespace) -> int:
+    from . import archive as store
+
+    data = Path(args.data)
+    data.mkdir(parents=True, exist_ok=True)
+    if args.log_file or args.run_file:
+        # Replay of a saved run (tests and reruns): {"run": ..., "job": ...} next to the job log.
+        if not (args.log_file and args.run_file):
+            raise SystemExit("--log-file and --run-file go together")
+        saved = json.loads(Path(args.run_file).read_text(encoding="utf-8"))
+        run, job = saved["run"], saved.get("job")
+        log_text = Path(args.log_file).read_text(encoding="utf-8")
+    else:
+        token, repo = os.environ.get("TOKEN", ""), os.environ.get("GITHUB_REPOSITORY", "")
+        if not token or not repo:
+            raise SystemExit("archive needs TOKEN and GITHUB_REPOSITORY")
+        run, job, log_text = store.explain_run(store.GitHub(repo, token), args.run_id or "")
+    rpc = None if args.no_rpc else Rpc(omconfig.CORTENSOR_RPC)
+    try:
+        outcome = store.archive_run(data_dir=data, run=run, job=job, log_text=log_text, rpc=rpc)
+    except store.ArchiveError as exc:
+        print(f"not archived: {exc}")
+        return 1
+    print(json.dumps(outcome, indent=1))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="wif")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -276,9 +306,17 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--require-model", action="store_true",
                      help="exit 1 unless the kill check passes (a model-written report with working tool calls)")
     run.add_argument("--out", default="reports")
+    keep = sub.add_parser("archive")
+    keep.add_argument("--run-id", default="")
+    keep.add_argument("--data", required=True, help="checkout of the data branch")
+    keep.add_argument("--log-file", default="")
+    keep.add_argument("--run-file", default="")
+    keep.add_argument("--no-rpc", action="store_true", help="leave block times unknown")
     args = parser.parse_args(argv)
     if args.command == "explain":
         return explain(args)
+    if args.command == "archive":
+        return archive(args)
     return 2
 
 
