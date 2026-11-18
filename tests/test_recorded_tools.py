@@ -3,19 +3,22 @@
 tests/fixtures/runs/44209554564.log.txt holds the marked lines of a no-model explain run (2026-11-18, commit
 5a1d27c) on 0x8b31a892...: the five tool requests with the runtime's raw answers (WIF_RECORD), the
 report and the summary. tests/fixtures/openminion/decode_calldata_0x8b31a892.json is the decode_calldata
-record from that run on its own. These are real answers, so the fakes in tests/fakes.py are checked
+record from that run on its own. tests/fixtures/openminion/model_turn_44210117835.json holds the session
+store rows of a model run on the runner model (same transaction). These are real answers, so the fakes in tests/fakes.py are checked
 against them here instead of against shapes read from the source.
 """
 
 import json
+import sqlite3
+import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
 from tests.fakes import FakeRpc, FixtureGateway, load
 from tests.test_report import REGISTRY, local_values
-from wif import logmark, pipeline, schema
-from wif.agent import unwrap
+from wif import logmark, omtrace, pipeline, schema
+from wif.agent import split_model_calls, unwrap
 from wif.report import build_report
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -97,6 +100,55 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual([(s["ok"], s["error"]["code"]) for s in sims],
                          [(False, "RPC_UNAVAILABLE"), (False, "SIMULATION_REVERTED")])
         self.assertEqual(sims[1]["error"]["details"]["revert"]["reason"], "CL: Node not registered")
+
+
+MAIN, FORMAT = "wif-8b31a892c3a0-0", "wif-8b31a892c3a0-0-format"
+
+
+def rebuilt_store(root):
+    """The session store of run 44210117835, rebuilt from the rows it printed (WIF_RECORD store_row)."""
+    recorded = json.loads((FIXTURES / "openminion" / "model_turn_44210117835.json").read_text(encoding="utf-8"))
+    for record in recorded["rows"]:
+        database = root / record["database"]
+        database.parent.mkdir(parents=True, exist_ok=True)
+        row = record["row"]
+        columns = sorted(row)
+        connection = sqlite3.connect(database)
+        connection.execute(f"CREATE TABLE IF NOT EXISTS {record['table']} ({', '.join(columns)})")
+        connection.execute(f"INSERT INTO {record['table']} ({', '.join(columns)}) VALUES ({', '.join('?' * len(columns))})",
+                           [row[c] for c in columns])
+        connection.commit()
+        connection.close()
+    return recorded["rows"]
+
+
+class RecordedModelTurnTest(unittest.TestCase):
+    """A real model turn on the runner model: three tool calls the model chose, then a runtime stop."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.rows = rebuilt_store(self.root)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_the_model_calls_are_read_back_with_their_actions(self):
+        calls, outside = split_model_calls(omtrace.tool_results(self.root, session_id=MAIN, prefix=None))
+        # The failed call carries no action; its data names the operation that failed.
+        self.assertEqual([(c["tool"], c["action"], c["ok"]) for c in calls], [
+            ("blockchain.inspect", "receipt", True),
+            ("blockchain.debug", "decode_revert", True),
+            ("blockchain.inspect", "chain_read", False),
+        ])
+        self.assertEqual(outside, [])
+
+    def test_the_format_session_stored_no_tool_call(self):
+        self.assertEqual(omtrace.tool_results(self.root, session_id=FORMAT, prefix=None), [])
+
+    def test_the_runtime_stop_is_read_from_the_store(self):
+        self.assertEqual(omtrace.stop_reasons(self.root, MAIN), ["act_adaptive_duplicate_tool_calls"])
+        self.assertEqual(omtrace.stop_reasons(self.root, FORMAT), [])
 
 
 if __name__ == "__main__":

@@ -46,7 +46,7 @@ class FakeProviderError(RuntimeError):
     pass
 
 
-def store_row(data_root: Path, session_id: str, tool_results: list) -> None:
+def store_row(data_root: Path, session_id: str, tool_results: list, extra: dict | None = None) -> None:
     database = data_root / "state" / "openminion.db"
     database.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(database)
@@ -55,13 +55,14 @@ def store_row(data_root: Path, session_id: str, tool_results: list) -> None:
     )
     connection.execute(
         "INSERT INTO messages (session_id, role, body, metadata_json) VALUES (?, 'outbound', '', ?)",
-        (session_id, json.dumps({"tool_results": tool_results})),
+        (session_id, json.dumps({"tool_results": tool_results, **(extra or {})})),
     )
     connection.commit()
     connection.close()
 
 
-def fake_openminion(data_root: Path, *, main_tools: list, format_tools: list, runs: list):
+def fake_openminion(data_root: Path, *, main_tools: list, format_tools: list, runs: list, main_meta: dict | None = None,
+                    main_text: str = PROSE):
     """A module named openminion whose Agent answers prose first, then JSON in the format pass."""
 
     class Agent:
@@ -80,8 +81,8 @@ def fake_openminion(data_root: Path, *, main_tools: list, format_tools: list, ru
             if self.session_id.endswith("-format"):
                 store_row(data_root, self.session_id, format_tools)
                 return types.SimpleNamespace(output=GOOD)
-            store_row(data_root, self.session_id, main_tools)
-            raise FakeValidationError("Reply did not validate against Answer", raw_text=PROSE)
+            store_row(data_root, self.session_id, main_tools, main_meta)
+            raise FakeValidationError("Reply did not validate against Answer", raw_text=main_text)
 
     module = types.ModuleType("openminion")
     module.Agent = Agent
@@ -94,12 +95,13 @@ RECEIPT = {"tool_name": "blockchain.inspect", "ok": True, "call_id": "c1", "argu
 
 
 class ModelTurnTest(unittest.TestCase):
-    def turn(self, *, main_tools, format_tools, clock=None, **kwargs):
+    def turn(self, *, main_tools, format_tools, clock=None, main_meta=None, main_text=PROSE, **kwargs):
         facts, verdict, _ = collect("0x8b31a892", decode_with=local_values)
         runs: list = []
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            module = fake_openminion(root, main_tools=main_tools, format_tools=format_tools, runs=runs)
+            module = fake_openminion(root, main_tools=main_tools, format_tools=format_tools, runs=runs,
+                                     main_meta=main_meta, main_text=main_text)
             patches = [
                 mock.patch.dict(sys.modules, {"openminion": module}),
                 mock.patch.object(agent, "_pydantic_answer_type", lambda: Answer),
@@ -147,6 +149,19 @@ class ModelTurnTest(unittest.TestCase):
         self.assertIsNone(verdict_out)
         self.assertIn("outside the allowlist", error)
         self.assertEqual(len(calls), 2)
+
+    def test_a_turn_the_runtime_stopped_gets_no_format_pass(self):
+        # Run 44210117835: OpenMinion stopped the first turn (repeated identical tool calls) and its stop
+        # message came back as raw_text; the format pass then rewrote a runtime notice, not a model answer.
+        stop = "openminion: [act] repeated identical tool calls detected without reaching a final answer."
+        (verdict_out, error, _, calls, _), runs, facts = self.turn(
+            main_tools=[RECEIPT], format_tools=[], timeout_seconds=600, main_text=stop,
+            main_meta={"error_code": "act_adaptive_duplicate_tool_calls", "error_message": stop[12:]})
+        self.assertIsNone(verdict_out)
+        self.assertEqual([s for s, _, _ in runs], ["wif-8b31a892c3a0-0"])
+        self.assertEqual(error, "the runtime stopped the turn before a final answer (act_adaptive_duplicate_tool_calls)")
+        self.assertNotIn(agent.FORMAT_NOTE, facts.notes)
+        self.assertEqual([c["action"] for c in calls], ["receipt"])
 
     def test_format_pass_keeps_its_own_budget_after_a_long_first_turn(self):
         # The first turn used 3550 of 3600 seconds; the format pass still needs room for a request,

@@ -7,7 +7,7 @@ import wif.__main__ as cli
 from wif.report import ModelVerdict, build_report
 
 
-def model_report(model_calls):
+def model_report(model_calls, provider="groq"):
     facts, verdict, _ = collect("0x8b31a892", decode_with=local_values)
     node = next(a["value"] for a in facts.arguments if a["type"] == "address")
     answer = ModelVerdict(
@@ -17,7 +17,7 @@ def model_report(model_calls):
         what_to_do="The node operator should register the node, or the reporter should stop reporting tasks for it.",
     )
     facts.tool_calls.extend(model_calls)
-    report = build_report(facts, verdict, model=answer, provider="local", model_name="m", model_seconds=3.0, now=NOW)
+    report = build_report(facts, verdict, model=answer, provider=provider, model_name="m", model_seconds=3.0, now=NOW)
     assert report["written_by"]["mode"] == "model"
     return report
 
@@ -45,6 +45,21 @@ class KillCheckTest(unittest.TestCase):
             call("blockchain.debug", "simulate_call", False),
         ])])
         self.assertEqual((result["status"], result["model_calls_ok"], result["model_calls_chosen_ok"]), ("pass", 2, 1))
+
+    def test_nothing_is_forced_on_the_runner_model(self):
+        # llama.cpp drops the object form of tool_choice (logged "Wrong type supplied for parameter
+        # 'tool_choice'"), so on provider local every model call was chosen by the model.
+        result = cli.kill_check([model_report([call("blockchain.inspect", "receipt", True)], provider="local")])
+        self.assertEqual((result["status"], result["model_calls_ok"], result["model_calls_chosen_ok"]), ("pass", 1, 1))
+        self.assertIn("(0 forced, 1 chosen by the model)", result["reason"])
+
+    def test_a_failed_check_still_counts_the_chosen_calls(self):
+        # Run 44210117835: three model calls on the runner model, two worked, no model-written report.
+        report = model_report([call("blockchain.inspect", "receipt", True), call("blockchain.debug", "decode_revert", True),
+                               call("blockchain.inspect", "chain_read", False)], provider="local")
+        report["written_by"]["mode"] = "rules"
+        result = cli.kill_check([report])
+        self.assertEqual((result["status"], result["model_calls_ok"], result["model_calls_chosen_ok"]), ("fail", 2, 2))
 
     def test_fails_on_a_rules_report(self):
         report = model_report([call("blockchain.inspect", "receipt", True)])
