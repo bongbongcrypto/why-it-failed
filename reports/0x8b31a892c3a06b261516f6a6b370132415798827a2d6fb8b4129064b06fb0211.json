@@ -97,12 +97,12 @@
   "limit": 15000000,
   "used": 66341
  },
- "generated_at": "2026-11-18T00:39:49Z",
+ "generated_at": "2026-11-18T01:18:30Z",
  "limits": [
   "The state at the failure's block is no longer kept by the public RPC. Re-running the call now gives the same revert, so the condition still holds today; that it was also the cause then is inferred from the matching revert text.",
   "The contract name is inferred from matching method IDs; no protocol contract on this chain is verified on the explorer.",
   "Only the top-level call is examined; the public RPC offers no trace methods, so an inner call that reverted is not identified.",
-  "The failure is 4161 blocks old; the public RPC keeps state for about 127 blocks."
+  "The failure is 4345 blocks old; the public RPC keeps state for about 127 blocks."
  ],
  "revert": {
   "data": null,

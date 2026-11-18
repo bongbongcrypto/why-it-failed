@@ -24,12 +24,12 @@
    "method": "reportTaskCompletion",
    "model": null,
    "provider": null,
-   "report_generated_at": "2026-11-18T00:39:49Z",
+   "report_generated_at": "2026-11-18T01:18:30Z",
    "report_path": "reports/0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211.json",
    "revert_kind": "error_string",
    "rule": "R01-not-registered",
-   "run_id": "44209554564",
-   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/44209554564",
+   "run_id": "44214675665",
+   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/44214675665",
    "state_check": "same_revert_at_latest",
    "tx_hash": "0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211",
    "who": "sender",
@@ -38,5 +38,5 @@
  ],
  "schema": "why-it-failed/archive-index/v1",
  "since": "2026-11-18T00:39:04Z",
- "updated_at": "2026-11-18T00:52:20Z"
+ "updated_at": "2026-11-18T01:19:03Z"
 }

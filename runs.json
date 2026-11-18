@@ -29,6 +29,66 @@
    "scan": null,
    "sha": "5a1d27c79b3b9dcce6fa768d7946150099e909ff",
    "written_by_model": 0
+  },
+  {
+   "archived": 1,
+   "archived_at": "2026-11-18T01:19:00Z",
+   "attempt": 1,
+   "by_class": {
+    "not_registered": 1
+   },
+   "conclusion": "failure",
+   "created_at": "2026-11-18T00:43:15Z",
+   "event": "workflow_dispatch",
+   "head": 2845161,
+   "job_completed_at": "2026-11-18T01:12:04Z",
+   "job_minutes": 29,
+   "job_started_at": "2026-11-18T00:43:21Z",
+   "kill_check": {
+    "reason": "modes {'rules': 1}, model tool calls 3 (2 worked), first model error: model output did not validate: Reply did not validate against Answer: 1 validation error for Answer\n  Invalid JSON: expected value at line 1 column 1 [type=json_invalid, input_value=\"openminion: I couldn't p...rces and an exact da",
+    "status": "fail"
+   },
+   "model": "qwen3-1.7b",
+   "no_model": false,
+   "problems": 0,
+   "provider": "local",
+   "refused": [],
+   "reports": 1,
+   "run_id": "44210117835",
+   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/44210117835",
+   "scan": null,
+   "sha": "5a1d27c79b3b9dcce6fa768d7946150099e909ff",
+   "written_by_model": 0
+  },
+  {
+   "archived": 1,
+   "archived_at": "2026-11-18T01:19:03Z",
+   "attempt": 1,
+   "by_class": {
+    "not_registered": 1
+   },
+   "conclusion": "success",
+   "created_at": "2026-11-18T01:17:37Z",
+   "event": "workflow_dispatch",
+   "head": 2845329,
+   "job_completed_at": "2026-11-18T01:18:32Z",
+   "job_minutes": 1,
+   "job_started_at": "2026-11-18T01:17:45Z",
+   "kill_check": {
+    "reason": "modes {'rules': 1}, model tool calls 0 (0 worked), first model error: None",
+    "status": "fail"
+   },
+   "model": null,
+   "no_model": true,
+   "problems": 0,
+   "provider": null,
+   "refused": [],
+   "reports": 1,
+   "run_id": "44214675665",
+   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/44214675665",
+   "scan": null,
+   "sha": "7601437386802595c5962412568d5d0b31db6a52",
+   "written_by_model": 0
   }
  ],
  "schema": "why-it-failed/runs/v1"
