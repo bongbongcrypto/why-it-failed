@@ -94,7 +94,10 @@ A method ID with no match is shown as the raw ID and its arguments are not decod
 
 The model writes only `cause.summary`, `action.who`, `action.who_address` and `action.what_to_do`. If its
 answer after the tool calls is prose instead of the typed object, a second model turn with no tools rewrites
-it into the typed object once, with its own time budget (900 s), and the report's `limits` say so. The answer is dropped (and the rule text used, with the reason in `written_by.model_error`) if it:
+it into the typed object once, with its own time budget (900 s), and the report's `limits` say so. If
+OpenMinion itself ended the turn (a stop code in the session store, for example repeated identical tool
+calls), the text it returns is the runtime's notice, not an answer: there is no rewrite, and the rule text is
+used with the stop code in `written_by.model_error`. The answer is dropped (and the rule text used, with the reason in `written_by.model_error`) if it:
 
 - names an address that is not the sender, the target or an address argument of the call;
 - uses `named_account` for an address that is not an address argument;
