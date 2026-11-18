@@ -94,6 +94,33 @@ class GuardTest(unittest.TestCase):
         no_env = GOOD
         self.assertEqual(guard.problems_for("deploy-x.yml", no_env), ["deploy-x.yml: deploy must run under the testnet environment"])
 
+    def test_write_permission_in_a_plain_job_passes(self):
+        good = GOOD.replace("    runs-on: ubuntu-24.04", "    runs-on: ubuntu-24.04\n    permissions:\n      contents: write")
+        good = good.replace("          KEY: ${{ secrets.SOME_KEY }}\n", "")
+        self.assertEqual(guard.problems_for("sample.yml", good), [])
+
+    def test_write_permission_at_workflow_level(self):
+        for bad_block in ("permissions:\n  contents: write\n", "permissions: write-all\n"):
+            with self.subTest(block=bad_block):
+                bad = GOOD.replace("permissions:\n  contents: read\n", bad_block)
+                self.assertEqual(guard.problems_for("sample.yml", bad),
+                                 ["sample.yml: write permission at workflow level; give it to one job without secrets"])
+
+    def test_write_permission_next_to_a_secret(self):
+        bad = GOOD.replace("    runs-on: ubuntu-24.04", "    runs-on: ubuntu-24.04\n    permissions:\n      contents: write")
+        self.assertEqual(guard.problems_for("sample.yml", bad),
+                         ["sample.yml: job work has write permission and an environment or secrets"])
+
+    def test_write_permission_next_to_an_environment(self):
+        bad = GOOD.replace("    runs-on: ubuntu-24.04", "    runs-on: ubuntu-24.04\n    environment: model\n    permissions:\n      actions: write")
+        bad = bad.replace("          KEY: ${{ secrets.SOME_KEY }}\n", "")
+        self.assertEqual(guard.problems_for("sample.yml", bad),
+                         ["sample.yml: job work has write permission and an environment or secrets"])
+
+    def test_write_permission_in_a_second_job_is_judged_alone(self):
+        two = GOOD + "  store:\n    runs-on: ubuntu-24.04\n    permissions:\n      contents: write\n    steps:\n      - run: echo hi\n"
+        self.assertEqual(guard.problems_for("sample.yml", two), [])
+
     def test_repository_workflows_pass(self):
         self.assertEqual(guard.main(), 0)
 

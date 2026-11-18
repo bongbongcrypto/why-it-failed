@@ -10,6 +10,9 @@
   secrets reach a script only through an ``env:`` entry: a line that holds such an expression must be
   a ``KEY: ${{ ... }}`` line (not ``run:``). GitHub pastes ``${{ }}`` into the script text before the
   shell parses it, so a value with a quote in it would run as a command.
+- Write permission (``<scope>: write`` or ``write-all``) is never given at workflow level, and only to
+  a job with no ``environment:`` and no ``secrets.``: a job that can push to the repository never holds
+  a key, and a job that holds a key can only read.
 - Two literal ways of writing a secret to a file or the log are refused (``secrets.X }} >`` and
   ``echo ... secrets.``). That is all this rule catches; the ``env:`` rule above is the wider one.
 
@@ -52,6 +55,28 @@ def _triggers(text: str) -> list[str]:
     return out
 
 
+_WRITE = re.compile(r"^[ \t]*(permissions:[ \t]*write-all|[a-z-]+:[ \t]*write)[ \t]*$", re.MULTILINE)
+
+
+def _top_permissions(text: str) -> str:
+    """The top-level ``permissions:`` block, with its indented lines."""
+    match = re.search(r"^permissions:.*(?:\n[ \t]+.*)*", text, re.MULTILINE)
+    return match.group(0) if match else ""
+
+
+def _jobs(text: str) -> list[tuple[str, str]]:
+    """(name, text) of each job under the top-level ``jobs:`` key (two-space indented names)."""
+    match = re.search(r"^jobs:\s*$", text, re.MULTILINE)
+    if not match:
+        return []
+    body = text[match.end():]
+    end = re.search(r"^\S", body, re.MULTILINE)
+    body = body[: end.start()] if end else body
+    heads = list(re.finditer(r"^  ([A-Za-z_][\w-]*):\s*$", body, re.MULTILINE))
+    return [(h.group(1), body[h.end(): heads[i + 1].start() if i + 1 < len(heads) else len(body)])
+            for i, h in enumerate(heads)]
+
+
 def problems_for(name: str, text: str) -> list[str]:
     problems: list[str] = []
     for match in re.finditer(r"^\s*-?\s*uses:\s*(\S+)", text, re.MULTILINE):
@@ -74,6 +99,11 @@ def problems_for(name: str, text: str) -> list[str]:
         env = _ENV_LINE.match(line)
         if env is None or env.group(2) == "run":
             problems.append(f"{name}:{number}: an input, event value or secret is pasted into a script; pass it through env:")
+    if _WRITE.search(_top_permissions(text)):
+        problems.append(f"{name}: write permission at workflow level; give it to one job without secrets")
+    for job, body in _jobs(text):
+        if _WRITE.search(body) and (re.search(r"^\s+environment:", body, re.MULTILINE) or "secrets." in body):
+            problems.append(f"{name}: job {job} has write permission and an environment or secrets")
     if name.startswith("deploy"):
         if triggers != ["workflow_dispatch"]:
             problems.append(f"{name}: deploy must be workflow_dispatch only, found {triggers}")
