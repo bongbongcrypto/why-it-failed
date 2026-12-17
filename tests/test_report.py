@@ -166,6 +166,22 @@ class ModelClaimCheckTest(unittest.TestCase):
         bad = dataclasses.replace(self.good, what_to_do="See https://example.org for how to register the node.")
         self.assertEqual(check_model_claims(bad, self.facts, "same_revert_at_latest"), "what_to_do contains a link")
 
+class SampleReportTest(unittest.TestCase):
+    """The sample in examples/ is the archived report of a real run, and its Markdown is what the code prints."""
+
+    def setUp(self):
+        folder = Path(__file__).resolve().parents[1] / "examples"
+        self.report = json.loads((folder / "report-0x6410b9f3.json").read_text(encoding="utf-8"))
+        self.markdown = (folder / "report-0x6410b9f3.md").read_text(encoding="utf-8")
+
+    def test_markdown_matches_the_json(self):
+        self.assertEqual(to_markdown(self.report), self.markdown)
+
+    def test_a_replay_that_reverted_is_not_called_failed(self):
+        self.assertIn("reverted on replay", self.markdown)
+        self.report["evidence"]["simulations"][0]["outcome"] = "unavailable"
+        self.assertNotIn("reverted on replay", to_markdown(self.report))
+
 
 if __name__ == "__main__":
     unittest.main()

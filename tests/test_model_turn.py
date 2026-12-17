@@ -118,6 +118,14 @@ class ModelTurnTest(unittest.TestCase):
                     patch.stop()
         return result, runs, facts
 
+    def test_the_message_asks_for_the_receipt_check_before_the_answer(self):
+        facts, verdict, _ = collect("0x8b31a892", decode_with=local_values)
+        message = agent.user_message(agent.evidence_bundle(facts, verdict))
+        bundle, steps = message.split("\n\nStep 1", 1)
+        self.assertEqual(json.loads(bundle)["transaction_hash"], facts.tx_hash)
+        self.assertLess(steps.index(facts.tx_hash), steps.index("Step 2"))
+        self.assertLess(steps.index("Step 2"), steps.index('"summary"'))
+
     def test_format_pass_rewrites_prose_and_main_calls_are_read_back(self):
         (verdict_out, error, _, calls, outside), runs, facts = self.turn(main_tools=[RECEIPT], format_tools=[], timeout_seconds=600)
         self.assertEqual(verdict_out.who, "sender")

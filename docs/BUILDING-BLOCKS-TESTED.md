@@ -2,13 +2,18 @@
 
 What this project used of OpenMinion 0.1.22 and of Cortensor's chain 4485770, what worked, and what did not. Written 2026-12-17.
 
-TODO: model run result. A run with a faster local model is in progress; no model-written report is claimed yet.
+**Result.** Two runs on 2026-12-17 produced model-written reports with Gemini 3.6 Flash, each backed by a working `blockchain.inspect` call made in the model's own turn:
+
+- run 49947161970, `0x6410b9f3...`: `SessionQueue.end2(172, 2378, true)`, "The task is already ended", 562 s of model time;
+- run 49949307337, `0x91d84f60...`: `SessionQueue.end2(115, 5105, false)`, "The task is not committed status", 441 s. The other two failures in that run hit the provider's rate limit and got the rule text, which the reports say.
+
+No runner-local model has produced one so far (run table).
 
 ## Setup and evidence labels
 
 - **Labels:** **seen once** = one run; **read in source** = not run; **related** = likely the same cause, not proven.
-- **OpenMinion:** only 0.1.22 was run, installed from the hash lock `ci/openminion.lock.txt` (built from the v0.1.22 tag's `uv.lock`) with `pip --require-hashes --no-deps --only-binary=:all:` on GitHub Actions `ubuntu-24.04`. Later versions: release notes and source only.
-- **Model:** Qwen3 1.7B, then Qwen3 4B, on llama.cpp b12470 on the same 2-CPU runner (`custom-openai-compatible` preset). Run IDs are this repository's Actions runs.
+- **OpenMinion:** the agent runs on 0.1.22; BB-1 was also reproduced on 0.1.27 (`repro` workflow). Both are installed from the hash lock `ci/openminion.lock.txt` or `ci/openminion-0.1.27.lock.txt` (built from each tag's `uv.lock`) with `pip --require-hashes --no-deps --only-binary=:all:` on GitHub Actions `ubuntu-24.04`. For every other finding, later versions: release notes and source only.
+- **Model:** runner-local Qwen3 1.7B, Qwen3 4B and Granite 4.0 H Tiny on llama.cpp b12470 on the same 2-CPU runner (`custom-openai-compatible` preset); hosted Gemini 3.6 Flash on the free tier (`gemini` preset). Run IDs are this repository's Actions runs.
 - **Tracker:** `openminion/openminion`, searched 2026-12-17.
 
 ### Every model run
@@ -22,6 +27,10 @@ TODO: model run result. A run with a faster local model is in progress; no model
 | 44093117297 | 2026-11-17 | `TurnTimeoutError` after 2400 s, 0 model tool calls. |
 | 44210117835 | 2026-11-18 | Runtime stop after 1512 s and 3 tool calls (BB-2); rewrite refused (BB-3). |
 | 49934324196 | 2026-12-16 | Qwen3 4B: `TurnTimeoutError` after 3600 s, 0 stored model tool calls. |
+| 49944413190 | 2026-12-17 | Granite 4.0 H Tiny: prose answer after 892 s; cancelled by us during the rewrite. |
+| 49947161970 | 2026-12-17 | Gemini 3.6 Flash: **model-written report**, 1 tool call, 562 s. |
+| 49949307337 | 2026-12-17 | Gemini 3.6 Flash, 3 failures: 1 **model-written report**, 1 canned reply then HTTP 429 (BB-8), 1 HTTP 429. |
+| 49951382538 | 2026-12-17 | Gemini 3.6 Flash: HTTP 429 after 45 s, 0 model tool calls. |
 
 Runs 44108597054, 44111235899, 44209554564, 44214675665 had no model (`NO_MODEL: true`).
 
@@ -35,11 +44,13 @@ Runs 44108597054, 44111235899, 44209554564, 44214675665 had no model (`NO_MODEL:
 | `blockchain.inspect` (`receipt`, `transaction`) | Worked. |
 | `blockchain.debug` (`decode_calldata`, `decode_revert`, `simulate_call`) | Worked, except `simulate_call` at a pruned block (BB-1). |
 | `openminion.api.operations.execute_tool_run` | Worked for tool reads outside a model turn; found in source. |
-| `Agent(...)` with `tools=`, `forced_tools=`, `output_type=` | Ran; no typed answer yet (run table). |
+| `Agent(...)` with `tools=`, `forced_tools=`, `output_type=` | Worked with Gemini after a rewrite turn (BB-3); never directly, and not with a local model (run table). |
 | Per-turn allowlist `Agent(tools=[...])` | Refused other tools (BB-5). |
 | Session store `state/openminion.db` | Worked; undocumented (BB-6). |
 
-Not used: skills, delegation, scheduling, MCP, hosted providers. Memory was not configured; default capture still stored 5 candidates per turn (run 44210117835).
+| `gemini` provider preset | Worked until the free tier's rate limit (BB-9). |
+
+Not used: skills, delegation, scheduling, MCP. Memory was not configured; default capture still stored 5 candidates per turn (run 44210117835).
 
 ## Findings in OpenMinion
 
@@ -47,11 +58,12 @@ Not used: skills, delegation, scheduling, MCP, hosted providers. Memory was not 
 
 An agent cannot tell "the node no longer keeps that state" from "the RPC is down".
 
-- **Version:** 0.1.22; `tools/blockchain/debug.py` is byte-identical at v0.1.27, `main` and `dev`.
+- **Version:** seen on 0.1.22 and **reproduced on 0.1.27** (run 49951855335); `tools/blockchain/debug.py` is byte-identical at v0.1.22, v0.1.27, `main` and `dev`.
 - **Environment:** as above; `rpc_url` `https://mainnet1-rpc.cortensor.org`, `chain_id` 4485770.
 - **Steps:**
   1. In `agents.json` set `runtime.tools.blockchain` to `{"enabled": true, "rpc_url": "https://mainnet1-rpc.cortensor.org", "chain_id": 4485770, "writes_enabled": false}` and `action_policy` to `{"mode": "auto", "default_action": "require_confirm", "allow_read_only_without_prompt": true}`.
   2. Call `blockchain.debug` with `{"action": "simulate_call", "from_address": "0x0000000000000000000000000000000000000001", "to_address": "0xb9de2aa9b1e7f5615906e2ba1f9cdbf0b3edf175", "data": "0x", "value_wei": "0", "block_identifier": "2840983"}`. Any block older than the RPC's state window (CH-2) does.
+- **Short reproduction, no model and no key:** `repro/pruned_block.py` (workflow `repro`) asks for the same call at a recent block, at an old block, and through an address where no RPC listens. On 0.1.27 the first succeeds; the other two return the same `RPC_UNAVAILABLE` with the same details.
 - **Expected:** an error that tells a pruned block from a network failure.
 - **Actual:** `RPC_UNAVAILABLE` with `details: {"operation": "simulate"}` only. The RPC said `missing trie node ... is not available` (code -32000); the `except (OSError, ValueError, Web3Exception)` branch drops it.
 - **Impact:** the normal case for a failure explainer, since the state window is short (CH-2).
@@ -89,7 +101,7 @@ A formatting-only turn was refused as if it asked for live data.
 - **Steps:** after BB-2, a second `Agent(tools=[], output_type=...)` turn on the first turn's `raw_text`, with the instructions "You rewrite an answer about a failed transaction as one JSON object. Keep its meaning; add nothing." (`FORMAT_INSTRUCTIONS` in `wif/agent.py`).
 - **Expected:** the text as the typed object, or an error.
 - **Actual:** after 148 s, 2 inference steps, 0 tool calls: "I couldn't provide a grounded current other answer because Missing live-data evidence for a freshness-sensitive answer..".
-- **Limit:** the input was BB-2's stop notice, not real prose. **Seen once.**
+- **Limit:** the input was BB-2's stop notice, not a real answer. **Seen once.** With real answers the same rewrite turn worked, in runs 49947161970 and 49949307337: the model had answered with JSON under other key names, and the rewrite returned the typed object.
 - **Existing reports (related, open):** #726, #835, #809, #478.
 
 ### BB-4. llama.cpp ignores the object form of `tool_choice` that `forced_tools` sends
@@ -132,6 +144,27 @@ From the stored messages you can see what each tool returned but not what the mo
 
 On the explicit network `blockchain.inspect` `contract_read` always reads at `pending` (`tools/blockchain/runtime.py`, read in source at v0.1.22 and v0.1.27), so state before a failure cannot be read with it. The resolved-contract path reads at the latest block seen when the call runs (`inspect_resolved_contract` without `block_number`), so it cannot read a past block either. We use `simulate_call` of a view function instead (BB-1 for old blocks). No existing request found.
 
+### BB-8. A fresh session can answer with a canned "restate the task" reply and still report `completed`
+
+- **Version:** 0.1.22, Gemini 3.6 Flash, run 49949307337, second failure (`0xabb12ad2...`), a 2362-character first message.
+- **Expected:** the forced `blockchain.inspect` call, then an answer.
+- **Actual:** "I could not safely update the task conditions. Please restate the current task and its required conditions." after 139 s, 3 model requests and 0 tool calls. The stored row says `run_state: completed`, `finish_reason: stop`, but `brain_status: waiting_user`.
+- **Existing reports (open):** #719 has the cause; #870, #895, #1130. **Seen once;** we add the Gemini case.
+
+### BB-9. One short turn costs several model requests, so a small quota ends quickly
+
+Measured from `llm_call_counts_by_purpose` in the message store, 0.1.22, Gemini:
+
+| Turn | Requests | By purpose | Time |
+|---|---|---|---|
+| Explain, 1 tool call (49947161970) | 5 | entry, freshness, act, judge, reflect | 283 s |
+| Explain, 1 tool call (49949307337) | 6 | entry, freshness, act 2, judge, reflect | 272 s |
+| Rewrite, no tools (both runs) | 4 | entry 2, freshness, reflect | 278 s, 169 s |
+
+- **Impact:** one report took 9 or 10 requests. The next failure in the same run then ended on HTTP 429, and so did a later run. Whether that was a per-minute or a daily limit we could not see: the error gives no limit name.
+- **What we did:** repeat the four answer keys at the end of the message, to avoid the rewrite turn. Not yet shown to work (the next Gemini run hit the limit).
+- **Existing reports (open):** #777 (redundant calls per turn), #717 (retry ignores `Retry-After`).
+
 ### Other observations
 
 - `decode_calldata` returns integers as decimal strings; worth stating in its schema (`tests/fixtures/openminion/decode_calldata_0x8b31a892.json`).
@@ -170,10 +203,11 @@ Neither figure is documented, so a client has to measure it.
 
 ## Not done yet
 
-No model-written report (run table); the rewrite turn never ran on real prose (BB-3); hosted providers untested; the Arbitrum Sepolia test contract is not deployed.
+No model-written report from a runner-local model (run table); no typed answer without the rewrite turn; only one hosted provider tried, and not Cortensor Portal (no access); the Arbitrum Sepolia test contract is not deployed.
 
 ## Commands to reproduce
 
+- BB-1 on the newest release: the `repro` workflow, or `repro/pruned_block.py`.
 - BB-1 to BB-6: the `explain` workflow, provider `local`, with a failed transaction hash; run 44210117835 is the recorded example (`tests/fixtures/openminion/`). BB-5 self-test: the `audit` workflow, job `allowlist`.
 - CH-1 to CH-3, Python standard library only:
 

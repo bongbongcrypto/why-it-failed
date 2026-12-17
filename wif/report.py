@@ -399,7 +399,12 @@ def to_markdown(report: dict[str, Any]) -> str:
         lines.append(f"- **Model note:** {md(written['model_error'])}")
     tools = report["evidence"]["tool_calls"]
     if tools:
-        lines.append("- **Tool calls:** " + md(", ".join(f"{t['by']}:{t['tool']}/{t['action']}{'' if t['ok'] else ' (failed)'}" for t in tools)))
+        # A replay that reverts comes back as a tool failure, but it is the answer we want: name it so. Only when
+        # every replay reverted, because the tool list does not say which one a failed entry belongs to.
+        outcomes = {s["outcome"] for s in report["evidence"]["simulations"]}
+        notes = {"simulate_call": "reverted on replay"} if outcomes == {"reverted"} else {}
+        shown = [f"{t['by']}:{t['tool']}/{t['action']}" + ("" if t["ok"] else f" ({notes.get(t['action'], 'failed')})") for t in tools]
+        lines.append("- **Tool calls:** " + md(", ".join(shown)))
     if report["evidence"]["explorer_url"]:
         lines.append(f"- **Explorer:** {report['evidence']['explorer_url']}")
     lines.append("")

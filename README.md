@@ -3,8 +3,34 @@
 An OpenMinion agent that reads failed transactions on Cortensor's own chain (Mainnet Full, chain 4485770)
 and says in plain words which call failed, with which arguments, why, and who has to do what.
 
-Work in progress for Cortensor Hackathon #5. The report format, cause classes and the limits on what the
-agent may claim are in [SPEC.md](SPEC.md).
+Built for Cortensor Hackathon #5. In one scan of 360 blocks on 2026-12-17, 64 of 360 user transactions had
+failed. The explorer shows their revert text, but not the method name, because the protocol contracts are not
+verified there. A node operator or app builder sees `0x51e1ba76` and "The task is already ended", and still has
+to work out which call that was and what to change.
+
+## One real result
+
+Run 49947161970, transaction `0x6410b9f3...1976`, written by the model after its own receipt check:
+
+| Question | Answer |
+|---|---|
+| Which call | `SessionQueue.end2(sessionId=172, taskId=2378, forceEnd=true)` |
+| Why | "The task is already ended" (class `wrong_state`) |
+| How sure | The same call, re-run on the state just before its block, gave the same revert |
+| Where | In the top-level call itself, from the call trace |
+| Who must act | The sender |
+| What to do | Check the task state before calling `end2`, and filter out repeated completion triggers |
+
+Full report: [Markdown](examples/report-0x6410b9f3.md), [JSON](examples/report-0x6410b9f3.json).
+
+## For judges
+
+- **Findings:** [Building Blocks Tested](docs/BUILDING-BLOCKS-TESTED.md) (every model run, failed ones
+  included) and [What We Learned](docs/WHAT-WE-LEARNED.md).
+- **Quickest check, no model and no key:** `repro/pruned_block.py` shows one OpenMinion 0.1.27 problem in
+  about 15 seconds.
+- **The pipeline without a model:** the commands under "On your own machine" below.
+- **Report format, cause classes and what the agent may not claim:** [SPEC.md](SPEC.md).
 
 ## How it works
 
@@ -20,15 +46,30 @@ agent may claim are in [SPEC.md](SPEC.md).
    traces and facts are read before the first model turn.
 3. **Classify** with fixed rules (`wif/classify.py`): one cause class per failure, or `unknown`.
 4. **Model turn.** An OpenMinion `Agent` limited to `blockchain.inspect` and `blockchain.debug`, with typed
-   output, reads the evidence, checks it with the tools, and writes who must act and what to do. A prose
-   answer gets one rewrite into the typed form by a second model turn without tools (not when the runtime itself stopped the turn). The answer is published
-   only if it passes the claim check in SPEC.md section 6; otherwise the rule text is used and the report
+   output, reads the evidence, checks it with the tools, and writes who must act and what to do. An answer that
+   is not in the typed form gets one rewrite by a second model turn without tools (not when the runtime itself
+   stopped the turn). The answer is published only if it passes the claim check in SPEC.md section 6; otherwise the rule text is used and the report
    says why.
 5. **Report**: JSON validated against `schema/report.schema.json`, plus a Markdown view.
+
+## The OpenMinion SDK workflow
+
+| Step | OpenMinion part | Code |
+|---|---|---|
+| Configure | `openminion setup --no-chat`, then an explicit read-only network and action policy in `agents.json` | `wif/omconfig.py` |
+| Collect facts | `APIRuntime.from_config_path` and `execute_tool_run` with `blockchain.inspect` and `blockchain.debug` | `wif/agent.py`, `RuntimeGateway` |
+| Reason | `Agent(tools=[...], forced_tools=["blockchain.inspect"], output_type=...)`, one turn per failure | `wif/agent.py`, `model_turn` |
+| Repair the form | a second `Agent(tools=[], output_type=...)` turn, only if the first answer is not typed | `wif/agent.py` |
+| Check | the session store is read to count the model's own tool calls; a report without one is not accepted as model-written by the run's kill check | `wif/omtrace.py`, `wif/report.py` |
+
+The cause class comes from fixed rules, not from the model. The model says who must act and what to do.
 
 ## Run it
 
 Everything runs in GitHub Actions; nothing needs installing locally.
+
+To run it in a fork, enable Actions, create an environment named `model`, and add a secret `GEMINI_API_KEY`
+to it (the free tier is enough for about one report at a time). Then start `explain` with provider `gemini`.
 
 - `explain` (Actions, run by hand): installs pinned OpenMinion 0.1.22 from a hash lock, starts a small open
   model on the runner (no key), and explains the latest failures. With a key added to the `model`
@@ -37,6 +78,7 @@ Everything runs in GitHub Actions; nothing needs installing locally.
   `no_model` runs the pipeline alone in a few minutes.
   Every report, the run summary and each raw tool answer are also printed as marked log lines carrying a
   number drawn at the start of the run (`wif/logmark.py`), so a later job can read them back from the log.
+- `repro` (by hand): reproduces finding BB-1 on OpenMinion 0.1.27, with no model and no key.
 - `archive` (by hand, given an `explain` run id): reads that finished run's log through the GitHub API and
   keeps its reports on the `data` branch: `reports/<tx>.json`, `index.json` (by cause class, no account
   fields), `board.json` (the last hour by block time, or "No failures in the last hour.") and `runs.json`
@@ -52,6 +94,28 @@ Everything runs in GitHub Actions; nothing needs installing locally.
 - `deploy-testnet` (by hand, main branch only, testnet key only): deploys and verifies the test contract,
   only from a fresh testnet-only account whose address is set in the repo variable
   `TESTNET_DEPLOYER_ADDRESS`.
+
+## On your own machine
+
+The same commands the workflow runs, for Linux with Python 3.12 (the lock file is made for it):
+
+```bash
+bash ci/install-openminion.sh
+.venv/bin/python -m wif explain --provider local --model local-model --no-model --max-failures 1 --lookback-blocks 200 --out reports
+```
+
+This finds the latest failure, reads it with OpenMinion's tools and writes a report by fixed rules. For a
+model-written one, set `GEMINI_API_KEY` and use `--provider gemini` without `--model` and `--no-model`. The
+traced call and the re-run need a recent failure: the public RPC keeps about half an hour of state.
+
+## Limits
+
+- Model-written reports have come from one hosted model so far. Small local models on a 2-CPU runner timed out
+  or did not finish; the run table has each case.
+- All live failures checked so far started in the top-level call. Nested failures are covered by tests with
+  made-up traces only.
+- Contract and method names come from matching method IDs, because no protocol contract is verified.
+- Cortensor Portal is wired in as a provider but untested: we had no access.
 
 ## Prior art and sources
 

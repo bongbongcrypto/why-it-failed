@@ -55,13 +55,21 @@ Rules for the answer:
 Your final reply starts with { and ends with }.
 """
 
-# Repeated at the end of the user message: in runs 49947161970 and 49949307337 the hosted model answered with
-# other key names ("responsible_party", "action_items") although the instructions name the four keys.
+# Appended to the user message. The four keys are repeated because in runs 49947161970 and 49949307337 the hosted
+# model answered with other key names. The call comes first, with its arguments, because in run 49951687832 a local
+# model given only the keys answered at once and checked nothing (the kill check refused that report).
 ANSWER_REMINDER = """
 
-After your receipt check, reply with exactly this JSON object, these four keys and no others:
+Step 1, now: call the tool blockchain.inspect with {"action": "receipt", "transaction_hash": "%s"}. Do not answer before you have its result.
+Step 2, after the tool result: reply with exactly this JSON object, these four keys and no others:
 {"summary": "...", "who": "sender|contract_admin|named_account|nobody|unknown", "who_address": "0x... or null", "what_to_do": "..."}
 """
+
+
+def user_message(bundle: dict[str, Any]) -> str:
+    """The evidence bundle as JSON, then the two steps with this transaction's own hash."""
+    return json.dumps(bundle, sort_keys=True) + ANSWER_REMINDER % bundle["transaction_hash"]
+
 
 FORMAT_INSTRUCTIONS = """You rewrite an answer about a failed transaction as one JSON object. Keep its meaning;
 add nothing. Reply with the JSON object only, starting with { and ending with }:
@@ -70,7 +78,7 @@ summary and what_to_do: 10 to 600 characters each.
 """
 
 FORMAT_NOTE = (
-    "The model's answer after its tool calls was prose; a second model turn without tools rewrote it as the "
+    "The model's answer after its tool calls was not in the typed form; a second model turn without tools rewrote it as the "
     "typed answer."
 )
 
@@ -277,7 +285,7 @@ def model_turn(
             output_type=answer_type,
             session_id=session_id,
         ) as agent:
-            result = agent.run(json.dumps(bundle, sort_keys=True) + ANSWER_REMINDER, timeout_seconds=timeout_seconds)
+            result = agent.run(user_message(bundle), timeout_seconds=timeout_seconds)
         verdict_out = _verdict(result.output)
     except AgentOutputValidationError as exc:
         raw_text = str(getattr(exc, "raw_text", "") or "").strip()
