@@ -4,7 +4,7 @@ Feedback from building an OpenMinion 0.1.22 agent that explains failed transacti
 
 The agent works with a hosted model: two failures were explained in model-written reports on 2026-12-17 (runs 49947161970 and 49949307337). Small models on a 2-CPU runner have not managed it. Every model run, failed ones included, is in the run table there.
 
-1. **Keep the cause when a block's state is pruned (BB-1).** `simulate_call` answers `RPC_UNAVAILABLE` for both an outage and "missing trie node". Pass the RPC's message through or add a code. Any tool reading past blocks here hits it, because the state window is short (CH-2). Reproduced on 0.1.27 without a model (`repro/pruned_block.py`); no existing issue; not filed yet.
+1. **Keep the cause when a block's state is pruned (BB-1).** `simulate_call` answers `RPC_UNAVAILABLE` for both an outage and "missing trie node". Pass the RPC's message through or add a code. Any tool reading past blocks here hits it, because the state window is short (CH-2). Reproduced on 0.1.27 without a model (`repro/pruned_block.py`); no earlier issue found; filed as [openminion#1229](https://github.com/openminion/openminion/issues/1229).
 
 2. **Say on the result that the runtime stopped the turn, and why (BB-2).** The stop notice came back as `AgentOutputValidationError.raw_text`; the code was only in the session store, with `brain_status` `waiting_user`. Closely related: #1207, pull request #1212, #990, #1123; also #770, #1021.
 

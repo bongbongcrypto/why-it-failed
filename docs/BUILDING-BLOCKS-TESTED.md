@@ -76,7 +76,7 @@ An agent cannot tell "the node no longer keeps that state" from "the RPC is down
 ```
 
   The RPC's own answer to `eth_getBalance` at a pruned block: code -32000, `missing trie node <state root> (path ) state 0x<state root> is not available, not found`.
-- **Existing report:** none found (searched `RPC_UNAVAILABLE`, `missing trie node`, `simulate_call`, `pruned`, `historical state`). Not filed yet.
+- **Existing report:** none found (searched `RPC_UNAVAILABLE`, `missing trie node`, `simulate_call`, `pruned`, `historical state`). Filed on 2026-12-17 as [openminion#1229](https://github.com/openminion/openminion/issues/1229).
 - **Workaround:** the pipeline reads one balance at that block itself and maps "missing trie node" to `state_missing`.
 
 ### BB-2. A runtime stop surfaces as `AgentOutputValidationError`; the stop code is only in the session store

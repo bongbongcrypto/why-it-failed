@@ -277,7 +277,7 @@ def scene5(data: dict[str, Any]) -> list[dict[str, Any]]:
            f'<div class="ev" style="margin-top:50px">Repository: {esc(repo)}<br>Run shown: {esc(data["run"]["url"])}<br>Report file on the data branch: reports/{esc(data["report"]["tx_hash"])}.json</div>')
     return [
         {"scene": 5, "name": "How to run it", "body": first, "seconds": 13,
-         "caption": "Run it from GitHub Actions: nothing to install, no key for the local model."},
+         "caption": "Run it from GitHub Actions: nothing to install. The hosted model needs one API key."},
         {"scene": 5, "name": "How to run it", "body": end, "seconds": 8,
          "caption": "Why It Failed: which call failed, with which arguments, why, and who must act."},
     ]
