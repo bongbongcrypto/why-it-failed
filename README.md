@@ -25,6 +25,7 @@ Full report: [Markdown](examples/report-0x6410b9f3.md), [JSON](examples/report-0
 
 ## For judges
 
+- **Demo video (3 min):** https://youtu.be/KtuDZQhW8C0
 - **Findings:** [Building Blocks Tested](docs/BUILDING-BLOCKS-TESTED.md) (every model run, failed ones
   included) and [What We Learned](docs/WHAT-WE-LEARNED.md).
 - **Quickest check, no model and no key:** `repro/pruned_block.py` shows one OpenMinion 0.1.27 problem in
