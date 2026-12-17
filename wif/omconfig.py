@@ -21,7 +21,7 @@ CORTENSOR_CHAIN_ID = 4485770
 PROVIDERS = {
     "local": ("custom-openai-compatible", "local-model", "http://127.0.0.1:8080/v1", "OPENAI_COMPATIBLE_API_KEY"),
     "gemini": ("gemini", "gemini-3.6-flash", "", "GEMINI_API_KEY"),
-    "groq": ("groq", "llama-3.3-70b-versatile", "", "GROQ_API_KEY"),
+    "groq": ("groq", "openai/gpt-oss-20b", "", "GROQ_API_KEY"),
     "cortensor-portal": ("cortensor-portal", "oss-20b", "", "CORTENSOR_API_KEY"),
 }
 

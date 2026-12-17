@@ -21,7 +21,7 @@ agent may claim are in [SPEC.md](SPEC.md).
 3. **Classify** with fixed rules (`wif/classify.py`): one cause class per failure, or `unknown`.
 4. **Model turn.** An OpenMinion `Agent` limited to `blockchain.inspect` and `blockchain.debug`, with typed
    output, reads the evidence, checks it with the tools, and writes who must act and what to do. A prose
-   answer gets one rewrite into the typed form by a second model turn without tools. The answer is published
+   answer gets one rewrite into the typed form by a second model turn without tools (not when the runtime itself stopped the turn). The answer is published
    only if it passes the claim check in SPEC.md section 6; otherwise the rule text is used and the report
    says why.
 5. **Report**: JSON validated against `schema/report.schema.json`, plus a Markdown view.

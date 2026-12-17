@@ -22,8 +22,8 @@ from .report import Facts, Simulation
 
 Gateway = Callable[[str, dict[str, Any]], dict[str, Any]]
 
-# The public RPC keeps historical state for a short window (measured 2026-11-17: 127 blocks, 10 to 31 min;
-# 2026-12-17: 326 to 396 blocks, 28 to 30 min); why it changed is not known. Nothing here predicts it
+# The public RPC keeps historical state for a short window (measured 2026-11-17: 127 blocks, 10 to 34 min;
+# 2026-12-17: 28 to 30 min, 326 to 653 blocks); why it changed is not known. Nothing here predicts it
 # from the block age: the simulation and trace answers themselves say whether the state was still there.
 
 _REVERT_KIND = {

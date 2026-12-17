@@ -46,8 +46,8 @@ The class comes from rules applied to facts only, first match wins. A model cann
 ## 3. State check
 
 The public RPC of chain 4485770 keeps historical state only for a short recent window, and it changed between
-two measurements: 127 blocks on 2026-11-17 (10 to 31 minutes, depending on the block rate) and 326 to 396
-blocks on 2026-12-17 (28 to 30 minutes), with "missing trie node" one block further. Why it changed is not
+two measurements: 127 blocks on 2026-11-17 (about 10 to 34 minutes, depending on the hour) and 28 to 30
+minutes on 2026-12-17 (326 to 653 blocks), with "missing trie node" one block further. Why it changed is not
 known, so the pipeline does not predict it from a transaction's age: the simulation's own answer decides the
 wording. So:
 

@@ -8,10 +8,11 @@ script checks that mechanism directly:
 2. inside the scope, ``exec.run`` and ``file.read`` are refused by ``execute`` with POLICY_DENIED and
    the exact message;
 3. the refusal still holds in work started with ``asyncio.to_thread`` (it copies the context);
-4. a plain ``threading.Thread`` does NOT see the scope: printed as the known limit, not as a pass.
+4. a plain ``threading.Thread`` does not inherit a ContextVar (ordinary Python behaviour); printed as
+   information, not as a pass. OpenMinion's own parallel tool paths copy the context.
 
 It does not run a model turn, so it does not show that a model turn always runs inside the scope;
-that is read from the source (see the build status notes).
+that is read from the source at the pin.
 """
 
 from __future__ import annotations
@@ -52,7 +53,7 @@ def main() -> int:
         worker = threading.Thread(target=lambda: seen.append(ToolAdapter.is_tool_allowed("exec.run")))
         worker.start()
         worker.join()
-        print(f"known limit: a plain threading.Thread sees no scope, exec.run allowed there: {seen[0]}")
+        print(f"info: a plain threading.Thread does not inherit the ContextVar scope: {seen[0]}")
     if not ToolAdapter.is_tool_allowed("exec.run"):
         failures.append("the scope leaked past its end")
     for failure in failures:
