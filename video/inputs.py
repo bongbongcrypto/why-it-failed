@@ -17,7 +17,7 @@ from typing import Any
 from wif import logmark, schema
 
 CUT_SECONDS = 5.0  # a gap in the log longer than this is shown as a stated time cut
-MAX_ROWS = 13
+MAX_ROWS = 14
 
 _EVENT = re.compile(
     r"^(?:[^\t]*\t[^\t]*\t)?\ufeff?(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?Z "
@@ -104,38 +104,56 @@ def _record_row(record: dict[str, Any]) -> dict[str, Any]:
     code = _content(record).get("error_code")
     status = record.get("status")
     result = "ok" if ok else (f"error {code} ({status})" if code else f"error ({status})")
-    return {"type": "row", "text": f"{record.get('tool')} \u00b7 {action}{where}", "result": result, "ok": bool(ok), "actor": actor}
+    if code == "SIMULATION_REVERTED":
+        ok, result = None, "reverted again, as on chain"  # the answer a replay of a failure should give
+    return {"type": "row", "text": f"{record.get('tool')} \u00b7 {action}{where}", "result": result, "ok": ok if ok is None else bool(ok), "actor": actor}
 
 
-def _store_row(record: dict[str, Any]) -> dict[str, Any]:
+def _store_rows(record: dict[str, Any], fallback: datetime) -> list[tuple[datetime, dict[str, Any]]]:
+    """What one stored message of the model's session says, at the time the store gives it.
+
+    The run prints the store after the turn, so the log's own time would put every model step at the end.
+    """
     row = record.get("row") or {}
-    role = row.get("role")
-    label = f"model session row \u00b7 {record.get('table')}" + (f" \u00b7 {role}" if role else "")
-    return {"type": "row", "text": label, "result": "", "ok": None, "actor": "model turn"}
+    moment = _iso(row.get("created_at")) or fallback
+    rewrite = str(row.get("session_id") or "").endswith("-format")
+    if row.get("role") == "inbound":
+        text = "first answer sent back for rewriting, no tools" if rewrite else "evidence and instructions sent to the model"
+        return [(moment, {"type": "row", "text": text, "result": "", "ok": None, "actor": "agent"})]
+    if row.get("role") != "outbound":
+        return []
+    meta = row.get("metadata_json")
+    try:
+        meta = json.loads(meta) if isinstance(meta, str) else (meta or {})
+        results = meta.get("tool_results") or []
+        results = json.loads(results) if isinstance(results, str) else results
+    except (json.JSONDecodeError, AttributeError):
+        results = []
+    out = []
+    for call in results if isinstance(results, list) else []:
+        action = (call.get("data") or {}).get("action") or "call"
+        out.append((moment, {"type": "row", "text": f"{call.get('tool_name')} \u00b7 {action}", "result": "ok" if call.get("ok") else "error",
+                             "ok": bool(call.get("ok")), "actor": "model"}))
+    out.append((moment, {"type": "row", "text": "typed answer" if rewrite else "answer", "result": "", "ok": None, "actor": "model"}))
+    return out
 
 
 def timeline(evs: list[dict[str, Any]], run: dict[str, Any]) -> list[dict[str, Any]]:
     """Rows of the agent-run scene: the log's own events, with every gap over CUT_SECONDS stated."""
     items: list[tuple[datetime, dict[str, Any]]] = []
-    started, finished = _iso(run.get("started")), _iso(run.get("completed"))
-    if started:
-        items.append((started, {"type": "row", "text": "job started (run metadata)", "result": "", "ok": None, "actor": ""}))
     for ev in evs:
         kind, payload = ev["kind"], ev["payload"]
-        if kind == "NONCE":
-            row = {"type": "row", "text": "run starts, number drawn before any chain read", "result": "", "ok": None, "actor": ""}
-        elif kind == "RECORD" and isinstance(payload, dict):
-            row = _store_row(payload) if payload.get("kind") == "store_row" else _record_row(payload)
+        if kind == "RECORD" and isinstance(payload, dict):
+            if payload.get("kind") == "store_row":
+                items.extend(_store_rows(payload, ev["time"]))
+                continue
+            row = _record_row(payload)
         elif kind == "REPORT":
             mode = ((payload or {}).get("written_by") or {}).get("mode")
             row = {"type": "row", "text": "report written" + (f" \u00b7 mode {mode}" if mode else ""), "result": "", "ok": None, "actor": ""}
-        elif kind == "SUMMARY":
-            row = {"type": "row", "text": "run summary written", "result": "", "ok": None, "actor": ""}
         else:
             continue
         items.append((ev["time"], row))
-    if finished:
-        items.append((finished, {"type": "row", "text": "job finished (run metadata)", "result": "", "ok": None, "actor": ""}))
     items.sort(key=lambda pair: pair[0])
     if not items:
         return []
@@ -291,27 +309,17 @@ def load(log_path: Path, repo: Path, report_path: Path | None = None, run_path: 
     evs = events(text, parsed["nonce"])
     return {
         "report": report, "summary": summary, "run": run, "rows": timeline(evs, run), "counts": counts,
-        "events": evs, "finding": finding(doc_text, finding_id),
+        "events": evs, "finding": finding(doc_text, finding_id), "repro": repro_rows(repo),
         "readme": readme_parts((repo / "README.md").read_text(encoding="utf-8")),
         "final_problems": problems, "rehearsal_reasons": reasons, "log_name": log_path.name,
     }
 
 
-def evidence_records(data: dict[str, Any]) -> dict[str, Any]:
-    """The log's own answers for the finding shown in scene 4: a pre-block simulation and one at latest."""
-    out: dict[str, Any] = {"pruned": None, "latest": None}
-    for ev in data["events"]:
-        record = ev["payload"]
-        if ev["kind"] != "RECORD" or not isinstance(record, dict) or record.get("tool") != "blockchain.debug":
-            continue
-        args = record.get("arguments") or {}
-        if args.get("action") != "simulate_call":
-            continue
-        code = _content(record).get("error_code")
-        entry = {"time": ev["time"], "block": str(args.get("block_identifier")), "status": record.get("status"),
-                 "code": code, "content": _content(record)}
-        if code == "RPC_UNAVAILABLE" and out["pruned"] is None:
-            out["pruned"] = entry
-        elif args.get("block_identifier") == "latest" and out["latest"] is None:
-            out["latest"] = entry
-    return out
+def repro_rows(repo: Path) -> list[dict[str, str]]:
+    """The three answers printed by ``repro/pruned_block.py``, from its recorded output on 0.1.27."""
+    text = (repo / "repro" / "pruned_block-0.1.27.txt").read_text(encoding="utf-8")
+    rows = [{"name": n, "ok": ok, "code": code, "details": details} for n, ok, code, details in
+            re.findall(r"^([a-zA-Z ]+): ok=(True|False) error_code=(\S+) details=(.+)$", text, re.M)]
+    if len(rows) != 3 or "look the same: True" not in text:
+        raise InputError("the recorded repro output does not show the three answers")
+    return rows

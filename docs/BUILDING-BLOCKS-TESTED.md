@@ -120,7 +120,7 @@ Nobody is told that the forced tool was not forced.
 
 A project that needs two read-only tools still loads and advertises all 109.
 
-- **Version:** 0.1.22; `base/config/runtime/tools.py` is identical at v0.1.27. `runtime.tools` configures seven families and has no key to leave others out.
+- **Version:** 0.1.22; 111 tools load on 0.1.27 (run 49951855335), and `base/config/runtime/tools.py` is identical there. `runtime.tools` configures seven families and has no key to leave others out.
 - **Steps:** run any `explain` job; the log shows `'tools_loaded': 109`.
 - **Expected:** a way to load only the needed tools.
 - **Actual:** 109 tools in every explain run, with or without a model.

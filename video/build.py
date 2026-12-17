@@ -71,7 +71,7 @@ def main() -> int:
         for problem in data["final_problems"]:
             print(f"  - {problem}")
 
-    states = scenes.all_states(data, inputs.evidence_records(data))
+    states = scenes.all_states(data)
     total = sum(s["seconds"] for s in states)
     if not 90 <= total <= 120:
         print(f"duration {total} s is outside 90 to 120 s", file=sys.stderr)

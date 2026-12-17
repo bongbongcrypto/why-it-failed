@@ -1,0 +1,9 @@
+openminion 0.1.27 | head 3379219 | old block 3359219
+RPC itself, old block: {"jsonrpc": "2.0", "id": 1, "error": {"code": -32000, "message": "missing trie node 5664687ee9e1d909231d4b1b6a89a0f7d6efed8933a9fc6dee9fa9a434389d6c (path ) state 0x5664687ee9e1d909231d4b1b6a89a0f7d6efed8933a9fc6dee9fa9a434389d6c is not available, not found"}}
+recent block: ok=True error_code=None details=None
+  content: {"block_identifier": "3379214", "chain_id": "4485770", "decoded_returns": null, "gas_estimate": "24338", "resolved_block_hash": "0x285806cb3837ab16ce72610485827da472a5065c4259c00699ffadce2548f900", "resolved_block_number": "3379214", "return_data": "0x"}
+old block: ok=False error_code=RPC_UNAVAILABLE details={'operation': 'simulate'}
+  content: {"details": {"operation": "simulate"}, "error_code": "RPC_UNAVAILABLE", "state": "failed"}
+no RPC there: ok=False error_code=RPC_UNAVAILABLE details={'operation': 'simulate'}
+  content: {"details": {"operation": "simulate"}, "error_code": "RPC_UNAVAILABLE", "state": "failed"}
+control worked: True | old block and outage look the same: True

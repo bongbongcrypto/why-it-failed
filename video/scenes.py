@@ -168,18 +168,14 @@ def scene2(data: dict[str, Any]) -> list[dict[str, Any]]:
     run, c, s = data["run"], data["counts"], data["summary"]
     model = "no model (no_model run)" if s.get("no_model") else f'{s.get("provider")} / {s.get("model")}'
     facts = f'Run {run["id"]} \u00b7 workflow explain \u00b7 model: {model} \u00b7 conclusion: {run["conclusion"] or "unknown"}'
-    foot = (f'The report lists {c["total"]} tool calls: {c["pipeline"]} by the pipeline, {c["model"]} by the model; '
-            f'{c["ok"]} answered ok, {c["error"]} returned an error.')
+    foot = (f'The report lists {c["total"]} tool calls: {c["pipeline"]} by the pipeline, {c["model"]} by the model.')
     n = len(data["rows"])
     marks = [max(1, round(n * k / 4)) for k in (1, 2, 3, 4)]
-    stamps = {ev["time"] for ev in data["events"] if ev["kind"] == "RECORD"}
-    batch = ("The run prints them in one batch per transaction." if len(stamps) <= 1
-             else "Each line is printed when the call happens.")
     caps = [
-        "The agent run, read from the Actions log. Every time shown is the log's own timestamp.",
-        f"Each line is a tool call the run printed, with what came back. {batch}",
-        "Gaps in the log longer than five seconds are cut and stated on screen, with their length.",
-        "Last, the report and the run summary are written to the log." if not data["rehearsal_reasons"]
+        "The agent run. Every time shown comes from the Actions log or the agent's message store.",
+        "First the pipeline reads the facts with OpenMinion's blockchain tools. The replay fails the same way.",
+        "Then the model gets the evidence, checks the receipt itself, and answers. Long waits are cut and stated.",
+        "The answer is published as the report only after it passes the claim check." if not data["rehearsal_reasons"]
         else "Rehearsal input: this run had no model, so the pipeline alone made these calls.",
     ]
     secs = [6, 6, 7, 8]
@@ -230,7 +226,7 @@ def scene3(data: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def scene4(data: dict[str, Any], evid: dict[str, Any]) -> list[dict[str, Any]]:
+def scene4(data: dict[str, Any]) -> list[dict[str, Any]]:
     f = data["finding"]
     fl = f["fields"]
     version = fl.get("Version", "")
@@ -245,24 +241,20 @@ def scene4(data: dict[str, Any], evid: dict[str, Any]) -> list[dict[str, Any]]:
              f'<p class="fit" data-min="24" style="height:260px"><b>Actual.</b> {field("Actual")}</p>'
              f'<p class="fit" data-min="24" style="height:90px"><span class="lab">Version</span> {esc(inputs.first_sentence(version))}</p></div>')
 
-    def evrow(e: dict[str, Any] | None, title: str) -> str:
-        if not e:
-            return f'<b>{esc(title)}</b><br>No such answer in this run\'s log.'
-        det = e["content"].get("details") or {}
-        reason = (det.get("revert") or {}).get("reason") if isinstance(det.get("revert"), dict) else None
-        extra = f'revert reason {reason}' if reason else f'details {json.dumps(det)}'
-        return (f'<b>{esc(title)}</b><br>{e["time"].strftime("%H:%M:%S.%f")[:10]}Z \u00b7 block {esc(e["block"])} \u00b7 status {esc(str(e["status"]))}<br>'
-                f'error_code <b>{esc(str(e["code"]))}</b> \u00b7 {esc(extra)}')
+    said = {"recent block": "Recent block", "old block": "Old block, RPC is up", "no RPC there": "No RPC listening at all"}
+    rows = "<br><br>".join(
+        f'<b>{esc(said.get(r["name"], r["name"]))}</b><br>' + ("ok" if r["ok"] == "True" else f'{esc(r["code"])}<br>{esc(r["details"])}')
+        for r in data["repro"])
     second = (top + '<div class="two"><div class="fnd">'
-              f'<p class="fit" data-min="24" style="height:300px"><b>Impact.</b> {field("Impact")}</p>'
-              f'<p class="fit" data-min="24" style="height:150px"><b>Existing report or fix.</b> {field("Existing report or fix", False)}</p></div>'
-              f'<div><div class="lab" style="margin-bottom:12px">This run\'s own log, two simulate_call answers</div>'
-              f'<div class="ev fit" data-min="20" style="height:430px">{evrow(evid["pruned"], "State before the failing block")}<br><br>{evrow(evid["latest"], "State at latest")}</div></div></div>')
+              f'<p class="fit" data-min="24" style="height:200px"><b>Impact.</b> {field("Impact")}</p>'
+              f'<p class="fit" data-min="24" style="height:250px"><b>Existing report.</b> {field("Existing report")}</p></div>'
+              f'<div><div class="lab" style="margin-bottom:12px">repro/pruned_block.py on OpenMinion 0.1.27</div>'
+              f'<div class="ev fit" data-min="20" style="height:430px">{rows}</div></div></div>')
     return [
         {"scene": 4, "name": "What we found in OpenMinion", "body": first, "seconds": 9,
          "caption": "Building this agent on OpenMinion 0.1.22 showed one gap in its blockchain debug tool."},
         {"scene": 4, "name": "What we found in OpenMinion", "body": second, "seconds": 13,
-         "caption": "The same answer is in this run's log: a pruned block and an outage look the same to the agent."},
+         "caption": "The same call, three situations: a pruned block and a dead RPC give the agent the same answer."},
     ]
 
 
@@ -270,7 +262,7 @@ def scene5(data: dict[str, Any]) -> list[dict[str, Any]]:
     rd = data["readme"]
     repo = data["run"]["url"].split("/actions/")[0] if data["run"]["url"] else ""
     items = []
-    for name in ("explain", "archive", "ci"):
+    for name in ("explain", "repro", "ci"):
         if name in rd["steps"]:
             qual, text = "", rd["steps"][name]
             m = re.match(r"^\(([^)]*)\):\s*(.*)$", text)
@@ -291,8 +283,8 @@ def scene5(data: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-def all_states(data: dict[str, Any], evid: dict[str, Any]) -> list[dict[str, Any]]:
-    states = scene1(data) + scene2(data) + scene3(data) + scene4(data, evid) + scene5(data)
+def all_states(data: dict[str, Any]) -> list[dict[str, Any]]:
+    states = scene1(data) + scene2(data) + scene3(data) + scene4(data) + scene5(data)
     for i, st in enumerate(states):
         st["html"] = page(data, st["scene"], st["name"], st["body"], st["caption"])
         st["file"] = f"s{i + 1:02d}"

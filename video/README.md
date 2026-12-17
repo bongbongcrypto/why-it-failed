@@ -10,14 +10,14 @@ voice, no music) from files. Nothing on screen is typed in by hand except the ca
 | `--log` | The `explain` run's job log with its marked lines (`wif/logmark.py`): real timestamps, the tool calls, the report and the summary. |
 | `--run-json` | The run's metadata (job start and end, conclusion). Default: the `.json` beside the log. |
 | `--report` | Optional: the report JSON the run produced (for example from the `data` branch). It must equal the report printed in the log, or the input is not final. |
-| `docs/BUILDING-BLOCKS-TESTED.md` | The OpenMinion finding for scene 4 (`--finding`, default `BB-1`), with this run's own `simulate_call` answers beside it. |
+| `docs/BUILDING-BLOCKS-TESTED.md` | The OpenMinion finding for scene 4 (`--finding`, default `BB-1`). The answers beside it come from `repro/pruned_block-0.1.27.txt`, the recorded output of the `repro` workflow. |
 | `README.md` | The one-line description and the "Run it" steps for scene 5. |
 
 ## Scenes
 
 1. The problem: one failed transaction as the explorer shows it (raw method ID, error text).
-2. The agent run: the log's own timestamps and tool calls. Every gap over 5 s is replaced by a row that states how
-   much log time is not shown; more than 13 rows are cut to a stated "n more log events" row.
+2. The agent run: the tool calls of the pipeline (log time) and of the model (time in the agent's message store).
+   Every gap over 5 s is replaced by a row that states its length; more than 14 rows are cut to a stated row.
 3. The report: which call failed and with which arguments, why, how sure, who must act and what to do.
 4. What we found in OpenMinion.
 5. How to run it, then an end card with the repository and run links taken from the run summary.
@@ -32,8 +32,7 @@ input has no rehearsal reason), and the file is named `rehearsal.mp4`.
 run's conclusion is `success` and its metadata names the same run as the summary; the report passes the schema and
 is written by a model; the summary is not `no_model`, counts a model-written report and has no failed kill check; the
 report lists a working tool call made by the model; and `docs/BUILDING-BLOCKS-TESTED.md` no longer has the
-"TODO: model run result" line. The scene-2 timeline reads the model's stored session rows defensively; that path is
-untested against a real model-run log, so look at the rendered frames after the real run exists.
+"TODO: model run result" line.
 
 ## Run
 
