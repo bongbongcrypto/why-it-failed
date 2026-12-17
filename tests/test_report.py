@@ -142,6 +142,17 @@ class ModelClaimCheckTest(unittest.TestCase):
         self.assertEqual(report["cause"]["class"], "not_registered")
         self.assertEqual(schema.validate(report), [])
 
+    def test_nobody_against_the_rule_is_flagged(self):
+        nobody = dataclasses.replace(self.good, who="nobody", who_address=None, what_to_do="No further action required.")
+        report = build_report(self.facts, self.verdict, model=nobody, now=NOW)
+        self.assertEqual((report["written_by"]["mode"], report["action"]["who"]), ("model", "nobody"))
+        line = next(line for line in report["limits"] if "nobody has to act" in line)
+        self.assertIn("points to sender", line)
+        self.assertIn(self.verdict.what_to_do, line)
+        self.assertEqual(schema.validate(report), [])
+        agrees = build_report(self.facts, self.verdict, model=self.good, now=NOW)
+        self.assertFalse(any("nobody has to act" in line for line in agrees["limits"]))
+
     def test_invented_address(self):
         bad = dataclasses.replace(self.good, summary=self.good.summary + " Funds went to 0x" + "ab" * 20 + ".")
         self.assertEqual(check_model_claims(bad, self.facts, "same_revert_at_latest"), "text names an address that is not in the transaction")

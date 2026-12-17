@@ -2,7 +2,7 @@
 
 Feedback from building an OpenMinion 0.1.22 agent that explains failed transactions on Cortensor's chain 4485770, most useful first. Evidence and steps: [BUILDING-BLOCKS-TESTED.md](BUILDING-BLOCKS-TESTED.md) (labels BB-n, CH-n). Tracker and source of v0.1.23 to v0.1.27 read 2026-12-17. The agent ran on 0.1.22; item 1 was also reproduced on 0.1.27.
 
-The agent works with a hosted model: two failures were explained in model-written reports on 2026-12-17 (runs 49947161970 and 49949307337). Small models on a 2-CPU runner have not managed it. Every model run, failed ones included, is in the run table there.
+The agent works with a hosted model: two failures were explained in model-written reports on 2026-12-17 (runs 49947161970 and 49949307337). Of the small models on a 2-CPU runner, one finished a report (run 49952708552, about 26 minutes): right cause, wrong advice. Every model run, failed ones included, is in the run table there.
 
 1. **Keep the cause when a block's state is pruned (BB-1).** `simulate_call` answers `RPC_UNAVAILABLE` for both an outage and "missing trie node". Pass the RPC's message through or add a code. Any tool reading past blocks here hits it, because the state window is short (CH-2). Reproduced on 0.1.27 without a model (`repro/pruned_block.py`); no earlier issue found; filed as [openminion#1229](https://github.com/openminion/openminion/issues/1229).
 

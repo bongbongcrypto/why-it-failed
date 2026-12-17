@@ -7,7 +7,7 @@ What this project used of OpenMinion 0.1.22 and of Cortensor's chain 4485770, wh
 - run 49947161970, `0x6410b9f3...`: `SessionQueue.end2(172, 2378, true)`, "The task is already ended", 562 s of model time;
 - run 49949307337, `0x91d84f60...`: `SessionQueue.end2(115, 5105, false)`, "The task is not committed status", 441 s. The other two failures in that run hit the provider's rate limit and got the rule text, which the reports say.
 
-No runner-local model has produced one so far (run table).
+One runner-local model, with no key, produced one too: run 49952708552, Granite 4.0 H Tiny, `0xbcb584e5...`, `CognitiveLevel.reportTaskCompletion(0x0000...0000, 0, false, 0)`, "CL: Node not registered", 1553 s of model time. Its cause is right and its advice is not: it says nobody has to act, although the sender passed the empty address. Reports now flag that disagreement with the fixed rule.
 
 ## Setup and evidence labels
 
@@ -31,6 +31,8 @@ No runner-local model has produced one so far (run table).
 | 49947161970 | 2026-12-17 | Gemini 3.6 Flash: **model-written report**, 1 tool call, 562 s. |
 | 49949307337 | 2026-12-17 | Gemini 3.6 Flash, 3 failures: 1 **model-written report**, 1 canned reply then HTTP 429 (BB-8), 1 HTTP 429. |
 | 49951382538 | 2026-12-17 | Gemini 3.6 Flash: HTTP 429 after 45 s, 0 model tool calls. |
+| 49951687832 | 2026-12-17 | Granite 4.0 H Tiny: typed answer after 222 s, but 0 model tool calls; our kill check refused it. |
+| 49952708552 | 2026-12-17 | Granite 4.0 H Tiny, prompt that asks for the tool call first: **model-written report**, 1 tool call, 1553 s; wrong advice (see Result). |
 
 Runs 44108597054, 44111235899, 44209554564, 44214675665 had no model (`NO_MODEL: true`).
 
@@ -44,7 +46,7 @@ Runs 44108597054, 44111235899, 44209554564, 44214675665 had no model (`NO_MODEL:
 | `blockchain.inspect` (`receipt`, `transaction`) | Worked. |
 | `blockchain.debug` (`decode_calldata`, `decode_revert`, `simulate_call`) | Worked, except `simulate_call` at a pruned block (BB-1). |
 | `openminion.api.operations.execute_tool_run` | Worked for tool reads outside a model turn; found in source. |
-| `Agent(...)` with `tools=`, `forced_tools=`, `output_type=` | Worked with Gemini after a rewrite turn (BB-3); never directly, and not with a local model (run table). |
+| `Agent(...)` with `tools=`, `forced_tools=`, `output_type=` | Worked with Gemini after a rewrite turn (BB-3), and directly with Granite 4.0 H Tiny in runs 49951687832 and 49952708552. |
 | Per-turn allowlist `Agent(tools=[...])` | Refused other tools (BB-5). |
 | Session store `state/openminion.db` | Worked; undocumented (BB-6). |
 
@@ -203,7 +205,7 @@ Neither figure is documented, so a client has to measure it.
 
 ## Not done yet
 
-No model-written report from a runner-local model (run table); no typed answer without the rewrite turn; only one hosted provider tried, and not Cortensor Portal (no access); the Arbitrum Sepolia test contract is not deployed.
+No model-written report with good advice from a runner-local model (run table); only one hosted provider tried, and not Cortensor Portal (no access); the Arbitrum Sepolia test contract is not deployed.
 
 ## Commands to reproduce
 

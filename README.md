@@ -110,8 +110,9 @@ traced call and the re-run need a recent failure: the public RPC keeps about hal
 
 ## Limits
 
-- Model-written reports have come from one hosted model so far. Small local models on a 2-CPU runner timed out
-  or did not finish; the run table has each case.
+- Use a hosted model for advice you act on. Of the small local models tried on a 2-CPU runner, one finished a
+  report (about 26 minutes): it got the cause right and wrongly said nobody has to act. A report now says when
+  the model and the fixed rule disagree like that; the run table has each case.
 - All live failures checked so far started in the top-level call. Nested failures are covered by tests with
   made-up traces only.
 - Contract and method names come from matching method IDs, because no protocol contract is verified.

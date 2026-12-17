@@ -289,6 +289,7 @@ def build_report(
         who, what_to_do = "nobody", RACE_WHAT_TO_DO
     if who == "sender":
         who_address = facts.from_address.lower()
+    rule_who, rule_action = who, what_to_do
     mode = "rules"
     if model is not None:
         problem = check_model_claims(model, facts, state)
@@ -302,6 +303,8 @@ def build_report(
             model_error = f"model answer dropped: {problem}"
 
     limits = [state_wording(facts.simulations, state)]
+    if mode == "model" and who == "nobody" and rule_who != "nobody":
+        limits.append(f"The model says nobody has to act. The fixed rule for this cause disagrees and points to {rule_who}: {rule_action}")
     if who == "named_account":
         limits.append("The account named as the one to act is an address argument of the call: it is named in the call, not verified as responsible.")
     if facts.revert_reason and len(facts.revert_reason) > 500:
