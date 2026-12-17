@@ -2,7 +2,7 @@
 
 Feedback from building an OpenMinion 0.1.22 agent that explains failed transactions on Cortensor's chain 4485770, most useful first. Evidence and steps: [BUILDING-BLOCKS-TESTED.md](BUILDING-BLOCKS-TESTED.md) (labels BB-n, CH-n). Tracker and source of v0.1.23 to v0.1.27 read 2026-12-17. The agent ran on 0.1.22; item 1 was also reproduced on 0.1.27.
 
-The agent works with a hosted model: two failures were explained in model-written reports on 2026-12-17 (runs 49947161970 and 49949307337). Of the small models on a 2-CPU runner, one finished a report (run 49952708552, about 26 minutes): right cause, wrong advice. Every model run, failed ones included, is in the run table there.
+The agent works with a hosted model: two failures were explained in model-written reports on 2026-12-17 (runs [49947161970](https://github.com/bongbongcrypto/why-it-failed/actions/runs/49947161970) and [49949307337](https://github.com/bongbongcrypto/why-it-failed/actions/runs/49949307337)). Of the small models on a 2-CPU runner, one finished a report backed by its own tool call (run [49952708552](https://github.com/bongbongcrypto/why-it-failed/actions/runs/49952708552), about 26 minutes): right cause, wrong advice. Every model run, failed ones included, is in the run table there.
 
 1. **Keep the cause when a block's state is pruned (BB-1).** `simulate_call` answers `RPC_UNAVAILABLE` for both an outage and "missing trie node". Pass the RPC's message through or add a code. Any tool reading past blocks here hits it, because the state window is short (CH-2). Reproduced on 0.1.27 without a model (`repro/pruned_block.py`); no earlier issue found; filed as [openminion#1229](https://github.com/openminion/openminion/issues/1229).
 
@@ -22,7 +22,7 @@ The agent works with a hosted model: two failures were explained in model-writte
 
 9. **Document the direct tool call.** 0.1.22 has the HTTP route `/v1/tools/<name>/run` and `openminion.api.operations.execute_tool_run`, which our pipeline uses; neither is in the docs. Please document and support them.
 
-10. **Warn when the server ignores the forced tool (BB-4).** llama.cpp drops the object `tool_choice` in 6 of our runs; the `auto` fallback fires only on an exception. Related: #724, #909.
+10. **Warn when the server ignores the forced tool (BB-4).** llama.cpp drops the object `tool_choice` in 9 of our runs; the `auto` fallback fires only on an exception. Related: #724, #909.
 
 11. **Make the first local run less of a trap.** A keyless loopback server needs a dummy key (#899), and the 60 s provider, 90 s chat and 300 s brain timeouts are too short for a small CPU model (#898, #770).
 

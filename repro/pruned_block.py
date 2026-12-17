@@ -9,7 +9,9 @@ Asks OpenMinion's own tool for the same harmless call three times, with no model
 It also prints what the RPC itself says about the old block. Exit code 0 means the problem reproduced: 2 and 3
 carry the same error code and the same details, so a caller cannot tell them apart.
 
-Run: pip install "openminion[blockchain]==0.1.27" && python repro/pruned_block.py
+Run (Linux x86_64, CPython 3.12):
+    bash ci/install-openminion.sh ci/openminion-0.1.27.lock.txt
+    .venv/bin/python repro/pruned_block.py
 """
 
 from __future__ import annotations

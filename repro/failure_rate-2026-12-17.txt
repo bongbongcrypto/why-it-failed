@@ -1,0 +1,3 @@
+chain 4485770, read 2026-12-17 02:56 UTC
+blocks 3378520 to 3380519 (2000 blocks)
+user transactions 2001, failed 317
