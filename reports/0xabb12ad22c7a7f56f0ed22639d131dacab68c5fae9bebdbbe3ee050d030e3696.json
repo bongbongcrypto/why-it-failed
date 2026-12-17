@@ -1,0 +1,147 @@
+{
+ "action": {
+  "what_to_do": "Correct the argument the revert names; the call as encoded can never succeed.",
+  "who": "sender",
+  "who_address": "0x38f641499cf808b742405dd5b4a53484e3f40661"
+ },
+ "block_number": 3378918,
+ "call": {
+  "abi_source": "abi/cortensor/cor_cognetive.json",
+  "arguments": [
+   {
+    "name": "id",
+    "type": "uint256",
+    "value": "48664"
+   },
+   {
+    "name": "challenges",
+    "type": "string[]",
+    "value": [
+     "What are the fundamental principles of quantum mechanics?",
+     "How does the uncertainty principle affect the behavior of particles?",
+     "What is wave-particle duality and how does it manifest in quantum experiments?",
+     "Explain the concept of quantum entanglement and its implications for information transfer.",
+     "How do quantum superposition and decoherence play a role in quantum computing?",
+     "Describe the significance of the Heisenberg uncertainty principle.",
+     "What is the role of wave functions in quantum mechanics?",
+     "Discuss the implications of particle wave duality for interference experiments.",
+     "How does the collapse of the wave function relate to measurement in quantum mechanics?",
+     "What are some real-world applications of quantum entanglement?",
+     "How does quantum computing leverage superposition and decoherence?"
+    ]
+   },
+   {
+    "name": "signature",
+    "type": "bytes",
+    "value": "0xa1c97d6b8f4092908dfa7f3ddf79eaa8a883f872d447d4fb6a81f7ec142452b8511cca5e43617c6e78d9ec45f0a748b6ea8af2d7bf25bca7f73e07248742260c1b"
+   },
+   {
+    "name": "seed",
+    "type": "uint256",
+    "value": "128352"
+   }
+  ],
+  "contract_name": "Cognitive",
+  "decoded_by": "blockchain.debug",
+  "method": "prepare",
+  "selector": "0xca6726d9",
+  "signature": "prepare(uint256,string[],bytes,uint256)"
+ },
+ "cause": {
+  "class": "invalid_argument",
+  "rule": "R08-invalid-arg",
+  "summary": "The call prepare on Cognitive reverted with \"Prompts is over maxPrompts limit\". Cause class: invalid argument."
+ },
+ "chain_id": 4485770,
+ "evidence": {
+  "explorer_url": "https://explorer.cortensor.network/tx/0xabb12ad22c7a7f56f0ed22639d131dacab68c5fae9bebdbbe3ee050d030e3696",
+  "simulations": [
+   {
+    "block": "3378917",
+    "outcome": "reverted",
+    "reason": "Prompts is over maxPrompts limit",
+    "via": "blockchain.debug"
+   }
+  ],
+  "state_check": "confirmed_at_block",
+  "tool_calls": [
+   {
+    "action": "transaction",
+    "by": "pipeline",
+    "ok": true,
+    "tool": "blockchain.inspect"
+   },
+   {
+    "action": "receipt",
+    "by": "pipeline",
+    "ok": true,
+    "tool": "blockchain.inspect"
+   },
+   {
+    "action": "decode_calldata",
+    "by": "pipeline",
+    "ok": true,
+    "tool": "blockchain.debug"
+   },
+   {
+    "action": "simulate_call",
+    "by": "pipeline",
+    "ok": false,
+    "tool": "blockchain.debug"
+   }
+  ],
+  "trace": {
+   "frames_read": 7,
+   "note": null,
+   "other_failed_calls": 0,
+   "path": [
+    {
+     "contract_name": "Cognitive",
+     "depth": 0,
+     "error": "execution reverted",
+     "from": "0x38f641499cf808b742405dd5b4a53484e3f40661",
+     "link": "top",
+     "method": "prepare",
+     "precompile": null,
+     "reason": "Prompts is over maxPrompts limit",
+     "selector": "0xca6726d9",
+     "to": "0xa6d63ac138c060d9a575fd1a1b0c1360ee962b0c",
+     "type": "CALL"
+    }
+   ],
+   "path_length": 1,
+   "started_at": "top_call",
+   "state": "traced",
+   "truncated": false,
+   "via": "debug_traceTransaction callTracer (own client)"
+  }
+ },
+ "from": "0x38f641499cf808b742405dd5b4a53484e3f40661",
+ "gas": {
+  "all_used": false,
+  "limit": 2500000000,
+  "used": 68356
+ },
+ "generated_at": "2026-12-17T01:33:08Z",
+ "limits": [
+  "Re-running the call on the state just before its block gave the same revert, which confirms the cause.",
+  "The contract name is inferred from matching method IDs; no protocol contract on this chain is verified on the explorer.",
+  "The call trace shows the failure started in the top-level call itself."
+ ],
+ "revert": {
+  "data": null,
+  "kind": "error_string",
+  "reason": "Prompts is over maxPrompts limit",
+  "source": "explorer"
+ },
+ "schema": "why-it-failed/report/v1",
+ "to": "0xa6d63ac138c060d9a575fd1a1b0c1360ee962b0c",
+ "tx_hash": "0xabb12ad22c7a7f56f0ed22639d131dacab68c5fae9bebdbbe3ee050d030e3696",
+ "written_by": {
+  "mode": "rules",
+  "model": "gemini-3.6-flash",
+  "model_error": "provider error RATE_LIMITED: The configured model provider could not continue this turn because it reported a quota, billing, or rate-limit block (openai rate limited: HTTP 429). Please retry shortly or check the provider quota/b",
+  "model_seconds": 45.0,
+  "provider": "gemini"
+ }
+}

@@ -3,28 +3,42 @@
  "by_class": [
   {
    "cause_class": "wrong_state",
+   "count": 3,
+   "newest_block_time": "2026-12-17T01:33:05Z",
+   "newest_report_path": "reports/0x04519c8d81994167164f899394bb6925c3dcaa72722c67edbfe259a7c4400c08.json",
+   "newest_tx": "0x04519c8d81994167164f899394bb6925c3dcaa72722c67edbfe259a7c4400c08"
+  },
+  {
+   "cause_class": "invalid_argument",
    "count": 1,
-   "newest_block_time": "2026-12-17T01:04:38Z",
-   "newest_report_path": "reports/0x6410b9f327b5ba01c7f14b040e0ba21e73c6a3ee1d979445f16e8fca3ef21976.json",
-   "newest_tx": "0x6410b9f327b5ba01c7f14b040e0ba21e73c6a3ee1d979445f16e8fca3ef21976"
+   "newest_block_time": "2026-12-17T01:09:03Z",
+   "newest_report_path": "reports/0xabb12ad22c7a7f56f0ed22639d131dacab68c5fae9bebdbbe3ee050d030e3696.json",
+   "newest_tx": "0xabb12ad22c7a7f56f0ed22639d131dacab68c5fae9bebdbbe3ee050d030e3696"
+  },
+  {
+   "cause_class": "not_registered",
+   "count": 1,
+   "newest_block_time": "2026-12-17T01:08:21Z",
+   "newest_report_path": "reports/0x6b46ed0d26c9d6496d54d8bcaa8fce0a827eb4c8f2347d6741d85cb41222464c.json",
+   "newest_tx": "0x6b46ed0d26c9d6496d54d8bcaa8fce0a827eb4c8f2347d6741d85cb41222464c"
   }
  ],
  "counts_only": "failures the archived runs explained, by the time of their block",
  "empty": false,
  "empty_text": null,
- "failures": 1,
+ "failures": 5,
  "latest_run": {
-  "job_completed_at": "2026-12-17T01:14:16Z",
-  "kill_check": "pass",
-  "model": "gemini-3.6-flash",
+  "job_completed_at": "2026-12-17T01:39:14Z",
+  "kill_check": "fail",
+  "model": "granite-4.0-h-tiny",
   "no_model": false,
-  "provider": "gemini",
-  "run_id": "49947161970",
-  "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/49947161970",
+  "provider": "local",
+  "run_id": "49951687832",
+  "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/49951687832",
   "written_by_model": 1
  },
  "schema": "why-it-failed/board/v1",
- "window_end": "2026-12-17T01:14:16Z",
+ "window_end": "2026-12-17T01:39:14Z",
  "window_minutes": 60,
- "window_start": "2026-12-17T00:14:16Z"
+ "window_start": "2026-12-17T00:39:14Z"
 }

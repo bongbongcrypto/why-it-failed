@@ -2,21 +2,102 @@
  "chain_id": 4485770,
  "counts": {
   "by_class": {
-   "not_registered": 1,
-   "wrong_state": 1
+   "invalid_argument": 1,
+   "not_registered": 2,
+   "wrong_state": 3
   },
-  "confirmed_at_block": 1,
-  "confirmed_at_block_share": 0.5,
-  "failures_explained": 2,
+  "confirmed_at_block": 5,
+  "confirmed_at_block_share": 0.833,
+  "failures_explained": 6,
   "state_check": {
-   "confirmed_at_block": 1,
+   "confirmed_at_block": 5,
    "same_revert_at_latest": 1
   },
-  "written_by_model": 1,
+  "written_by_model": 3,
   "written_by_model_share": 0.5,
-  "written_by_rules": 1
+  "written_by_rules": 3
  },
  "entries": [
+  {
+   "block_number": 3379184,
+   "block_time": "2026-12-17T01:33:05Z",
+   "cause_class": "wrong_state",
+   "contract_name": "SessionQueue",
+   "explorer_url": "https://explorer.cortensor.network/tx/0x04519c8d81994167164f899394bb6925c3dcaa72722c67edbfe259a7c4400c08",
+   "method": "end2",
+   "model": "granite-4.0-h-tiny",
+   "provider": "local",
+   "report_generated_at": "2026-12-17T01:39:11Z",
+   "report_path": "reports/0x04519c8d81994167164f899394bb6925c3dcaa72722c67edbfe259a7c4400c08.json",
+   "revert_kind": "error_string",
+   "rule": "R09-wrong-state",
+   "run_id": "49951687832",
+   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/49951687832",
+   "state_check": "confirmed_at_block",
+   "tx_hash": "0x04519c8d81994167164f899394bb6925c3dcaa72722c67edbfe259a7c4400c08",
+   "who": "sender",
+   "written_by": "model"
+  },
+  {
+   "block_number": 3378946,
+   "block_time": "2026-12-17T01:12:33Z",
+   "cause_class": "wrong_state",
+   "contract_name": "SessionQueue",
+   "explorer_url": "https://explorer.cortensor.network/tx/0x91d84f60d0b94fc59c80ebbbbe80b1fc5321d3c63629fbc314216b07221bfbc2",
+   "method": "end2",
+   "model": "gemini-3.6-flash",
+   "provider": "gemini",
+   "report_generated_at": "2026-12-17T01:25:56Z",
+   "report_path": "reports/0x91d84f60d0b94fc59c80ebbbbe80b1fc5321d3c63629fbc314216b07221bfbc2.json",
+   "revert_kind": "error_string",
+   "rule": "R09-wrong-state",
+   "run_id": "49949307337",
+   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/49949307337",
+   "state_check": "confirmed_at_block",
+   "tx_hash": "0x91d84f60d0b94fc59c80ebbbbe80b1fc5321d3c63629fbc314216b07221bfbc2",
+   "who": "sender",
+   "written_by": "model"
+  },
+  {
+   "block_number": 3378918,
+   "block_time": "2026-12-17T01:09:03Z",
+   "cause_class": "invalid_argument",
+   "contract_name": "Cognitive",
+   "explorer_url": "https://explorer.cortensor.network/tx/0xabb12ad22c7a7f56f0ed22639d131dacab68c5fae9bebdbbe3ee050d030e3696",
+   "method": "prepare",
+   "model": "gemini-3.6-flash",
+   "provider": "gemini",
+   "report_generated_at": "2026-12-17T01:33:08Z",
+   "report_path": "reports/0xabb12ad22c7a7f56f0ed22639d131dacab68c5fae9bebdbbe3ee050d030e3696.json",
+   "revert_kind": "error_string",
+   "rule": "R08-invalid-arg",
+   "run_id": "49951382538",
+   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/49951382538",
+   "state_check": "confirmed_at_block",
+   "tx_hash": "0xabb12ad22c7a7f56f0ed22639d131dacab68c5fae9bebdbbe3ee050d030e3696",
+   "who": "sender",
+   "written_by": "rules"
+  },
+  {
+   "block_number": 3378911,
+   "block_time": "2026-12-17T01:08:21Z",
+   "cause_class": "not_registered",
+   "contract_name": "CognitiveLevel",
+   "explorer_url": "https://explorer.cortensor.network/tx/0x6b46ed0d26c9d6496d54d8bcaa8fce0a827eb4c8f2347d6741d85cb41222464c",
+   "method": "reportTaskCompletion",
+   "model": "gemini-3.6-flash",
+   "provider": "gemini",
+   "report_generated_at": "2026-12-17T01:28:27Z",
+   "report_path": "reports/0x6b46ed0d26c9d6496d54d8bcaa8fce0a827eb4c8f2347d6741d85cb41222464c.json",
+   "revert_kind": "error_string",
+   "rule": "R01-not-registered",
+   "run_id": "49949307337",
+   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/49949307337",
+   "state_check": "confirmed_at_block",
+   "tx_hash": "0x6b46ed0d26c9d6496d54d8bcaa8fce0a827eb4c8f2347d6741d85cb41222464c",
+   "who": "sender",
+   "written_by": "rules"
+  },
   {
    "block_number": 3378838,
    "block_time": "2026-12-17T01:04:38Z",
@@ -60,5 +141,5 @@
  ],
  "schema": "why-it-failed/archive-index/v1",
  "since": "2026-11-18T00:39:04Z",
- "updated_at": "2026-12-17T01:15:11Z"
+ "updated_at": "2026-12-17T01:45:55Z"
 }

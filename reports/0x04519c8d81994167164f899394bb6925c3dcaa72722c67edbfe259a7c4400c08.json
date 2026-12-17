@@ -1,0 +1,130 @@
+{
+ "action": {
+  "what_to_do": "Review the task commit logic in SessionQueue, ensure the task status is updated correctly before calling 'end2', and consider adding checks to prevent execution when the task is not committed.",
+  "who": "sender",
+  "who_address": "0x17b99dfeb5bb53471c8ab46a7a965da601213607"
+ },
+ "block_number": 3379184,
+ "call": {
+  "abi_source": "abi/cortensor/signatures.json",
+  "arguments": [
+   {
+    "name": "sessionId",
+    "type": "uint256",
+    "value": "172"
+   },
+   {
+    "name": "taskId",
+    "type": "uint256",
+    "value": "2380"
+   },
+   {
+    "name": "forceEnd",
+    "type": "bool",
+    "value": false
+   }
+  ],
+  "contract_name": "SessionQueue",
+  "decoded_by": "blockchain.debug",
+  "method": "end2",
+  "selector": "0x51e1ba76",
+  "signature": "end2(uint256,uint256,bool)"
+ },
+ "cause": {
+  "class": "wrong_state",
+  "rule": "R09-wrong-state",
+  "summary": "Transaction reverted with cause 'The task is not committed status' due to a wrong state condition (R09-wrong-state). The sender attempted to end a task that wasn't properly committed, and the block state confirmed this failure."
+ },
+ "chain_id": 4485770,
+ "evidence": {
+  "explorer_url": "https://explorer.cortensor.network/tx/0x04519c8d81994167164f899394bb6925c3dcaa72722c67edbfe259a7c4400c08",
+  "simulations": [
+   {
+    "block": "3379183",
+    "outcome": "reverted",
+    "reason": "The task is not committed status",
+    "via": "blockchain.debug"
+   }
+  ],
+  "state_check": "confirmed_at_block",
+  "tool_calls": [
+   {
+    "action": "transaction",
+    "by": "pipeline",
+    "ok": true,
+    "tool": "blockchain.inspect"
+   },
+   {
+    "action": "receipt",
+    "by": "pipeline",
+    "ok": true,
+    "tool": "blockchain.inspect"
+   },
+   {
+    "action": "decode_calldata",
+    "by": "pipeline",
+    "ok": true,
+    "tool": "blockchain.debug"
+   },
+   {
+    "action": "simulate_call",
+    "by": "pipeline",
+    "ok": false,
+    "tool": "blockchain.debug"
+   }
+  ],
+  "trace": {
+   "frames_read": 7,
+   "note": null,
+   "other_failed_calls": 0,
+   "path": [
+    {
+     "contract_name": "SessionQueue",
+     "depth": 0,
+     "error": "execution reverted",
+     "from": "0x17b99dfeb5bb53471c8ab46a7a965da601213607",
+     "link": "top",
+     "method": "end2",
+     "precompile": null,
+     "reason": "The task is not committed status",
+     "selector": "0x51e1ba76",
+     "to": "0xa5d8cbcc8e4400eeb43aeabdd6f98ad390352c12",
+     "type": "CALL"
+    }
+   ],
+   "path_length": 1,
+   "started_at": "top_call",
+   "state": "traced",
+   "truncated": false,
+   "via": "debug_traceTransaction callTracer (own client)"
+  }
+ },
+ "from": "0x17b99dfeb5bb53471c8ab46a7a965da601213607",
+ "gas": {
+  "all_used": false,
+  "limit": 15000000,
+  "used": 84377
+ },
+ "generated_at": "2026-12-17T01:39:11Z",
+ "limits": [
+  "Re-running the call on the state just before its block gave the same revert, which confirms the cause.",
+  "The contract name is inferred from matching method IDs; no protocol contract on this chain is verified on the explorer.",
+  "The call trace shows the failure started in the top-level call itself."
+ ],
+ "revert": {
+  "data": null,
+  "kind": "error_string",
+  "reason": "The task is not committed status",
+  "source": "explorer"
+ },
+ "schema": "why-it-failed/report/v1",
+ "to": "0xa5d8cbcc8e4400eeb43aeabdd6f98ad390352c12",
+ "tx_hash": "0x04519c8d81994167164f899394bb6925c3dcaa72722c67edbfe259a7c4400c08",
+ "written_by": {
+  "mode": "model",
+  "model": "granite-4.0-h-tiny",
+  "model_error": null,
+  "model_seconds": 221.9,
+  "provider": "local"
+ }
+}

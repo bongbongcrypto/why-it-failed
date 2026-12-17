@@ -1,0 +1,135 @@
+{
+ "action": {
+  "what_to_do": "Register the account the call names (or the sender) before calling again, or stop sending this call for an account that is not registered.",
+  "who": "sender",
+  "who_address": "0x81a1fcd75d3ceb240011a3e8cfb04c2455aa6d1d"
+ },
+ "block_number": 3378911,
+ "call": {
+  "abi_source": "abi/cortensor/cor_cognetive_level.json",
+  "arguments": [
+   {
+    "name": "nodeAddress",
+    "type": "address",
+    "value": "0x0000000000000000000000000000000000000000"
+   },
+   {
+    "name": "level",
+    "type": "uint8",
+    "value": "0"
+   },
+   {
+    "name": "success",
+    "type": "bool",
+    "value": false
+   },
+   {
+    "name": "tokenCount",
+    "type": "uint256",
+    "value": "0"
+   }
+  ],
+  "contract_name": "CognitiveLevel",
+  "decoded_by": "blockchain.debug",
+  "method": "reportTaskCompletion",
+  "selector": "0xbf419393",
+  "signature": "reportTaskCompletion(address,uint8,bool,uint256)"
+ },
+ "cause": {
+  "class": "not_registered",
+  "rule": "R01-not-registered",
+  "summary": "The call reportTaskCompletion on CognitiveLevel reverted with \"CL: Node not registered\". Cause class: not registered."
+ },
+ "chain_id": 4485770,
+ "evidence": {
+  "explorer_url": "https://explorer.cortensor.network/tx/0x6b46ed0d26c9d6496d54d8bcaa8fce0a827eb4c8f2347d6741d85cb41222464c",
+  "simulations": [
+   {
+    "block": "3378910",
+    "outcome": "reverted",
+    "reason": "CL: Node not registered",
+    "via": "blockchain.debug"
+   }
+  ],
+  "state_check": "confirmed_at_block",
+  "tool_calls": [
+   {
+    "action": "transaction",
+    "by": "pipeline",
+    "ok": true,
+    "tool": "blockchain.inspect"
+   },
+   {
+    "action": "receipt",
+    "by": "pipeline",
+    "ok": true,
+    "tool": "blockchain.inspect"
+   },
+   {
+    "action": "decode_calldata",
+    "by": "pipeline",
+    "ok": true,
+    "tool": "blockchain.debug"
+   },
+   {
+    "action": "simulate_call",
+    "by": "pipeline",
+    "ok": false,
+    "tool": "blockchain.debug"
+   }
+  ],
+  "trace": {
+   "frames_read": 4,
+   "note": null,
+   "other_failed_calls": 0,
+   "path": [
+    {
+     "contract_name": "CognitiveLevel",
+     "depth": 0,
+     "error": "execution reverted",
+     "from": "0x81a1fcd75d3ceb240011a3e8cfb04c2455aa6d1d",
+     "link": "top",
+     "method": "reportTaskCompletion",
+     "precompile": null,
+     "reason": "CL: Node not registered",
+     "selector": "0xbf419393",
+     "to": "0xb9de2aa9b1e7f5615906e2ba1f9cdbf0b3edf175",
+     "type": "CALL"
+    }
+   ],
+   "path_length": 1,
+   "started_at": "top_call",
+   "state": "traced",
+   "truncated": false,
+   "via": "debug_traceTransaction callTracer (own client)"
+  }
+ },
+ "from": "0x81a1fcd75d3ceb240011a3e8cfb04c2455aa6d1d",
+ "gas": {
+  "all_used": false,
+  "limit": 15000000,
+  "used": 66341
+ },
+ "generated_at": "2026-12-17T01:28:27Z",
+ "limits": [
+  "Re-running the call on the state just before its block gave the same revert, which confirms the cause.",
+  "The contract name is inferred from matching method IDs; no protocol contract on this chain is verified on the explorer.",
+  "The call trace shows the failure started in the top-level call itself."
+ ],
+ "revert": {
+  "data": null,
+  "kind": "error_string",
+  "reason": "CL: Node not registered",
+  "source": "explorer"
+ },
+ "schema": "why-it-failed/report/v1",
+ "to": "0xb9de2aa9b1e7f5615906e2ba1f9cdbf0b3edf175",
+ "tx_hash": "0x6b46ed0d26c9d6496d54d8bcaa8fce0a827eb4c8f2347d6741d85cb41222464c",
+ "written_by": {
+  "mode": "rules",
+  "model": "gemini-3.6-flash",
+  "model_error": "provider error RATE_LIMITED: The configured model provider could not continue this turn because it reported a quota, billing, or rate-limit block (openai rate limited: HTTP 429). Please retry shortly or check the provider quota/b",
+  "model_seconds": 5.6,
+  "provider": "gemini"
+ }
+}

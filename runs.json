@@ -155,6 +155,104 @@
    },
    "sha": "d5549d564f26c323796f88be8e3d325ae9a309da",
    "written_by_model": 1
+  },
+  {
+   "archived": 3,
+   "archived_at": "2026-12-17T01:45:52Z",
+   "attempt": 1,
+   "by_class": {
+    "not_registered": 1,
+    "unknown": 1,
+    "wrong_state": 1
+   },
+   "conclusion": "success",
+   "created_at": "2026-12-17T01:17:44Z",
+   "event": "workflow_dispatch",
+   "head": 3379001,
+   "job_completed_at": "2026-12-17T01:28:30Z",
+   "job_minutes": 11,
+   "job_started_at": "2026-12-17T01:17:50Z",
+   "kill_check": {
+    "reason": "0x91d84f60d0b94fc59c80ebbbbe80b1fc5321d3c63629fbc314216b07221bfbc2 written by a model turn with 1 working tool call(s) (1 forced, 0 chosen by the model)",
+    "status": "pass"
+   },
+   "model": "gemini-3.6-flash",
+   "no_model": false,
+   "problems": 0,
+   "provider": "gemini",
+   "refused": [],
+   "reports": 3,
+   "run_id": "49949307337",
+   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/49949307337",
+   "scan": null,
+   "sha": "d5549d564f26c323796f88be8e3d325ae9a309da",
+   "written_by_model": 1
+  },
+  {
+   "archived": 1,
+   "archived_at": "2026-12-17T01:45:55Z",
+   "attempt": 1,
+   "by_class": {
+    "invalid_argument": 1
+   },
+   "conclusion": "failure",
+   "created_at": "2026-12-17T01:31:46Z",
+   "event": "workflow_dispatch",
+   "head": 3379173,
+   "job_completed_at": "2026-12-17T01:33:10Z",
+   "job_minutes": 2,
+   "job_started_at": "2026-12-17T01:31:51Z",
+   "kill_check": {
+    "reason": "modes {'rules': 1}, model tool calls 0 (0 worked), first model error: provider error RATE_LIMITED: The configured model provider could not continue this turn because it reported a quota, billing, or rate-limit block (openai rate limited: HTTP 429). Please retry shortly or check the provider quota/b",
+    "status": "fail"
+   },
+   "model": "gemini-3.6-flash",
+   "no_model": false,
+   "problems": 0,
+   "provider": "gemini",
+   "refused": [],
+   "reports": 1,
+   "run_id": "49951382538",
+   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/49951382538",
+   "scan": null,
+   "sha": "1fe2a4bd99934812d0a8496f0860e5d265f2235d",
+   "written_by_model": 0
+  },
+  {
+   "archived": 1,
+   "archived_at": "2026-12-17T01:45:54Z",
+   "attempt": 1,
+   "by_class": {
+    "wrong_state": 1
+   },
+   "conclusion": "failure",
+   "created_at": "2026-12-17T01:33:52Z",
+   "event": "workflow_dispatch",
+   "head": 3379208,
+   "job_completed_at": "2026-12-17T01:39:14Z",
+   "job_minutes": 6,
+   "job_started_at": "2026-12-17T01:33:57Z",
+   "kill_check": {
+    "reason": "modes {'model': 1}, model tool calls 0 (0 worked), first model error: None",
+    "status": "fail"
+   },
+   "model": "granite-4.0-h-tiny",
+   "no_model": false,
+   "problems": 0,
+   "provider": "local",
+   "refused": [],
+   "reports": 1,
+   "run_id": "49951687832",
+   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/49951687832",
+   "scan": {
+    "blocks_read": 40,
+    "first_block": 3379208,
+    "last_block": 3379169,
+    "seconds": 0.1,
+    "transactions_read": 40
+   },
+   "sha": "1fe2a4bd99934812d0a8496f0860e5d265f2235d",
+   "written_by_model": 1
   }
  ],
  "schema": "why-it-failed/runs/v1"
