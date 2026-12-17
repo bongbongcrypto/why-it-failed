@@ -1,0 +1,38 @@
+name: repro
+
+# Checks, on the newest OpenMinion release (0.1.27, hash-locked), that a finding in
+# docs/BUILDING-BLOCKS-TESTED.md still holds. No model, no secret, no environment. Started by hand.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repro
+  cancel-in-progress: true
+
+jobs:
+  pruned-block:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      OPENMINION_NO_UPDATE_CHECK: "1"
+    steps:
+      - name: Fetch repository
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::${auth}"
+          git init -q .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${auth}" \
+            git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Install OpenMinion 0.1.27 from its hash lock
+        run: bash ci/install-openminion.sh ci/openminion-0.1.27.lock.txt
+
+      - name: BB-1, a pruned block and an outage give the same answer
+        run: .venv/bin/python repro/pruned_block.py
