@@ -55,6 +55,14 @@ Rules for the answer:
 Your final reply starts with { and ends with }.
 """
 
+# Repeated at the end of the user message: in runs 49947161970 and 49949307337 the hosted model answered with
+# other key names ("responsible_party", "action_items") although the instructions name the four keys.
+ANSWER_REMINDER = """
+
+After your receipt check, reply with exactly this JSON object, these four keys and no others:
+{"summary": "...", "who": "sender|contract_admin|named_account|nobody|unknown", "who_address": "0x... or null", "what_to_do": "..."}
+"""
+
 FORMAT_INSTRUCTIONS = """You rewrite an answer about a failed transaction as one JSON object. Keep its meaning;
 add nothing. Reply with the JSON object only, starting with { and ending with }:
 {"summary": "...", "who": "sender|contract_admin|named_account|nobody|unknown", "who_address": "0x... or null", "what_to_do": "..."}
@@ -269,7 +277,7 @@ def model_turn(
             output_type=answer_type,
             session_id=session_id,
         ) as agent:
-            result = agent.run(json.dumps(bundle, sort_keys=True), timeout_seconds=timeout_seconds)
+            result = agent.run(json.dumps(bundle, sort_keys=True) + ANSWER_REMINDER, timeout_seconds=timeout_seconds)
         verdict_out = _verdict(result.output)
     except AgentOutputValidationError as exc:
         raw_text = str(getattr(exc, "raw_text", "") or "").strip()

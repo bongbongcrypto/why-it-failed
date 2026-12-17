@@ -59,7 +59,7 @@ RULES: tuple[Rule, ...] = (
          "Lower the minimum amount out (accept more slippage) or retry when the price is back in range."),
     Rule("R07-funds", "insufficient_funds", "sender", _r(r"insufficient (balance|funds|credit|pending credit|deposit)|exceeds balance|ERC20InsufficientBalance|balance\s*too\s*low|not enough"),
          "Top up the balance or credit the call draws on, then send it again."),
-    Rule("R08-invalid-arg", "invalid_argument", "sender", _r(r"\binvalid\b|zero address|out of range|wrong (length|id)|does not exist|not found|mismatch"),
+    Rule("R08-invalid-arg", "invalid_argument", "sender", _r(r"\binvalid\b|zero address|out of range|wrong (length|id)|does not exist|not found|mismatch|\bover max|exceeds? (the )?max|\bmax\w* limit"),
          "Correct the argument the revert names; the call as encoded can never succeed."),
     Rule("R09-wrong-state", "wrong_state", "sender", _r(r"not in .*state|state|status|already|not (yet )?(started|open|active|committed|ready|ended)|too early|phase|round"),
          "The call arrived when the contract was in another phase. If this happens once, nobody needs to act; if it repeats, the sender's software is acting on stale state and should re-read it before sending."),

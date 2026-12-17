@@ -22,6 +22,12 @@ class RecordedFailuresTest(unittest.TestCase):
         "0xeaf75f38": ("Session has insufficient pending credit", "insufficient_funds", "R07-funds"),
     }
 
+    def test_argument_over_a_maximum(self):
+        # Seen live on 2026-12-17: prepare() with 11 prompts (0xabb12ad2...).
+        verdict = classify(revert_kind="error_string", revert_text="Prompts is over maxPrompts limit",
+                           error_name=None, gas_used=1, gas_limit=2)
+        self.assertEqual((verdict.cause, verdict.rule_id), ("invalid_argument", "R08-invalid-arg"))
+
     def test_every_fixture_is_covered(self):
         self.assertEqual(sorted(self.EXPECTED), all_fixture_names())
 
