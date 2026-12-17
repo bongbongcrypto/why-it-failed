@@ -1,22 +1,30 @@
 {
  "block_time_unknown": 0,
- "by_class": [],
+ "by_class": [
+  {
+   "cause_class": "wrong_state",
+   "count": 1,
+   "newest_block_time": "2026-12-17T01:04:38Z",
+   "newest_report_path": "reports/0x6410b9f327b5ba01c7f14b040e0ba21e73c6a3ee1d979445f16e8fca3ef21976.json",
+   "newest_tx": "0x6410b9f327b5ba01c7f14b040e0ba21e73c6a3ee1d979445f16e8fca3ef21976"
+  }
+ ],
  "counts_only": "failures the archived runs explained, by the time of their block",
- "empty": true,
- "empty_text": "No failures in the last hour.",
- "failures": 0,
+ "empty": false,
+ "empty_text": null,
+ "failures": 1,
  "latest_run": {
-  "job_completed_at": "2026-11-18T01:18:32Z",
-  "kill_check": "fail",
-  "model": null,
-  "no_model": true,
-  "provider": null,
-  "run_id": "44214675665",
-  "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/44214675665",
-  "written_by_model": 0
+  "job_completed_at": "2026-12-17T01:14:16Z",
+  "kill_check": "pass",
+  "model": "gemini-3.6-flash",
+  "no_model": false,
+  "provider": "gemini",
+  "run_id": "49947161970",
+  "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/49947161970",
+  "written_by_model": 1
  },
  "schema": "why-it-failed/board/v1",
- "window_end": "2026-11-18T01:18:32Z",
+ "window_end": "2026-12-17T01:14:16Z",
  "window_minutes": 60,
- "window_start": "2026-11-18T00:18:32Z"
+ "window_start": "2026-12-17T00:14:16Z"
 }

@@ -34,6 +34,11 @@
    "attempt": "1",
    "reason": "the log has no marked summary (a run from before wif/logmark.py, or one that did not finish)",
    "run_id": "44081249966"
+  },
+  {
+   "attempt": "1",
+   "reason": "the log has no marked summary (a run from before wif/logmark.py, or one that did not finish)",
+   "run_id": "49944413190"
   }
  ],
  "schema": "why-it-failed/skipped-runs/v1"

@@ -97,12 +97,12 @@
   "limit": 15000000,
   "used": 66341
  },
- "generated_at": "2026-11-18T01:18:30Z",
+ "generated_at": "2026-12-17T00:44:34Z",
  "limits": [
   "The state at the failure's block is no longer kept by the public RPC. Re-running the call now gives the same revert, so the condition still holds today; that it was also the cause then is inferred from the matching revert text.",
   "The contract name is inferred from matching method IDs; no protocol contract on this chain is verified on the explorer.",
   "Only the top-level call is examined; the public RPC offers no trace methods, so an inner call that reverted is not identified.",
-  "The failure is 4345 blocks old; the public RPC keeps state for about 127 blocks."
+  "The failure is 536236 blocks old; the public RPC keeps state for about 127 blocks."
  ],
  "revert": {
   "data": null,
@@ -115,9 +115,9 @@
  "tx_hash": "0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211",
  "written_by": {
   "mode": "rules",
-  "model": null,
-  "model_error": null,
-  "model_seconds": null,
-  "provider": null
+  "model": "qwen3-4b",
+  "model_error": "model turn failed: TurnTimeoutError: Turn execution timed out after 3600.00 seconds.",
+  "model_seconds": 3601.3,
+  "provider": "local"
  }
 }

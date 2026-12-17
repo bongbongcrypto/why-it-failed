@@ -2,19 +2,41 @@
  "chain_id": 4485770,
  "counts": {
   "by_class": {
-   "not_registered": 1
+   "not_registered": 1,
+   "wrong_state": 1
   },
-  "confirmed_at_block": 0,
-  "confirmed_at_block_share": 0.0,
-  "failures_explained": 1,
+  "confirmed_at_block": 1,
+  "confirmed_at_block_share": 0.5,
+  "failures_explained": 2,
   "state_check": {
+   "confirmed_at_block": 1,
    "same_revert_at_latest": 1
   },
-  "written_by_model": 0,
-  "written_by_model_share": 0.0,
+  "written_by_model": 1,
+  "written_by_model_share": 0.5,
   "written_by_rules": 1
  },
  "entries": [
+  {
+   "block_number": 3378838,
+   "block_time": "2026-12-17T01:04:38Z",
+   "cause_class": "wrong_state",
+   "contract_name": "SessionQueue",
+   "explorer_url": "https://explorer.cortensor.network/tx/0x6410b9f327b5ba01c7f14b040e0ba21e73c6a3ee1d979445f16e8fca3ef21976",
+   "method": "end2",
+   "model": "gemini-3.6-flash",
+   "provider": "gemini",
+   "report_generated_at": "2026-12-17T01:14:13Z",
+   "report_path": "reports/0x6410b9f327b5ba01c7f14b040e0ba21e73c6a3ee1d979445f16e8fca3ef21976.json",
+   "revert_kind": "error_string",
+   "rule": "R09-wrong-state",
+   "run_id": "49947161970",
+   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/49947161970",
+   "state_check": "confirmed_at_block",
+   "tx_hash": "0x6410b9f327b5ba01c7f14b040e0ba21e73c6a3ee1d979445f16e8fca3ef21976",
+   "who": "sender",
+   "written_by": "model"
+  },
   {
    "block_number": 2840984,
    "block_time": "2026-11-17T09:58:27Z",
@@ -22,14 +44,14 @@
    "contract_name": "CognitiveLevel",
    "explorer_url": "https://explorer.cortensor.network/tx/0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211",
    "method": "reportTaskCompletion",
-   "model": null,
-   "provider": null,
-   "report_generated_at": "2026-11-18T01:18:30Z",
+   "model": "qwen3-4b",
+   "provider": "local",
+   "report_generated_at": "2026-12-17T00:44:34Z",
    "report_path": "reports/0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211.json",
    "revert_kind": "error_string",
    "rule": "R01-not-registered",
-   "run_id": "44214675665",
-   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/44214675665",
+   "run_id": "49934324196",
+   "run_url": "https://github.com/bongbongcrypto/why-it-failed/actions/runs/49934324196",
    "state_check": "same_revert_at_latest",
    "tx_hash": "0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211",
    "who": "sender",
@@ -38,5 +60,5 @@
  ],
  "schema": "why-it-failed/archive-index/v1",
  "since": "2026-11-18T00:39:04Z",
- "updated_at": "2026-11-18T01:19:03Z"
+ "updated_at": "2026-12-17T01:15:11Z"
 }
