@@ -18,6 +18,11 @@ case "${1:-qwen3-1.7b}" in
     MODEL_URL="https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf"
     MODEL_SHA256="7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5"
     ;;
+  granite-4.0-h-tiny)
+    # 7B mixture of experts with about 1B active: much faster on a CPU than a dense 4B model.
+    MODEL_URL="https://huggingface.co/ibm-granite/granite-4.0-h-tiny-GGUF/resolve/240a43d5efe7bdcfa4205b0019bb95e4cc6e5315/granite-4.0-h-tiny-Q4_K_M.gguf"
+    MODEL_SHA256="5a38b08c441ae1adbafb1d2b8a7167e0d48734d83af68b268cefea1eec553dcd"
+    ;;
   *) echo "unknown local model $1"; exit 2 ;;
 esac
 

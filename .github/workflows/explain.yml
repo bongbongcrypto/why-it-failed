@@ -18,8 +18,8 @@ on:
         default: local
       local_model:
         type: choice
-        options: [qwen3-1.7b, qwen3-4b]
-        default: qwen3-1.7b
+        options: [granite-4.0-h-tiny, qwen3-1.7b, qwen3-4b]
+        default: granite-4.0-h-tiny
       model:
         description: "Hosted model id (blank = the provider's default)"
         type: string
