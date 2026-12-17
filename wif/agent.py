@@ -46,6 +46,10 @@ Rules for the answer:
 - Do not change the cause class you are given. Do not write links or domain names, money or token amounts
   (no number next to ETH, wei, gwei, COR, USDC, LAB or $), or addresses that are not in the evidence. Do not
   write that anything confirms, verified or proves the cause unless state_check is confirmed_at_block.
+- "call_trace", when its state is traced, shows the chain of calls from the target to the call where the
+  failure most likely started (inferred: each step returned the same revert data as its caller), by contract
+  and method name where known (both inferred from the local registry). Inner contract addresses are left out on purpose:
+  name an inner contract by its name or as "an inner contract", never by an address.
 - Describe the cause, not people: do not guess who runs an account and do not judge intent.
 
 Your final reply starts with { and ends with }.
@@ -159,6 +163,32 @@ def _cut(value: Any, limit: int = PROMPT_TEXT_LIMIT) -> Any:
     return value
 
 
+def trace_for_model(trace: dict[str, Any] | None) -> dict[str, Any]:
+    """The call trace without addresses (SPEC.md section 6: the claim check does not widen to inner
+    contracts). Revert text in it was written on chain, so it is cut like the rest."""
+    if not trace:
+        return {"state": "not_attempted"}
+    out: dict[str, Any] = {"state": trace.get("state")}
+    if trace.get("state") != "traced":
+        return out
+    out["started_at"] = trace.get("started_at")
+    out["path"] = [
+        {
+            "depth": f.get("depth"),
+            "type": f.get("type"),
+            "contract_name_inferred": f.get("contract_name"),
+            "precompile": f.get("precompile"),
+            "method": f.get("method") or f.get("selector"),
+            "error": f.get("error"),
+            "revert_reason": _cut(f.get("reason")),
+        }
+        for f in trace.get("path") or []
+    ]
+    out["other_failed_calls"] = trace.get("other_failed_calls", 0)
+    out["truncated"] = bool(trace.get("truncated"))
+    return out
+
+
 def evidence_bundle(facts: Facts, verdict: Verdict) -> dict[str, Any]:
     state = state_check(facts.simulations, facts.revert_reason)
     arguments = None
@@ -183,6 +213,7 @@ def evidence_bundle(facts: Facts, verdict: Verdict) -> dict[str, Any]:
             "revert_reason": _cut(facts.revert_reason),
             "revert_source": facts.revert_source,
             "simulations": [{**s.as_dict(), "reason": _cut(s.reason)} for s in facts.simulations],
+            "call_trace": trace_for_model(facts.trace),
         },
     }
 

@@ -4,8 +4,9 @@
 result shape of ``blockchain.inspect`` / ``blockchain.debug``. In the Actions job
 it is the OpenMinion runtime's own tool executor; in the tests it answers
 from recorded fixtures. Our own read-only RPC client is used for three things
-the tools do not return: the gas limit, the head block, and telling pruned
-state apart from an outage when a simulation answers RPC_UNAVAILABLE.
+the tools do not return: the gas limit, telling pruned state apart from an
+outage when a simulation answers RPC_UNAVAILABLE, and the call trace
+(``wif/trace.py``; no OpenMinion tool reads traces).
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
-from . import abi
+from . import abi, schema, trace
 from .chain import Explorer, Rpc, RpcError, explorer_revert
 from .classify import Verdict, classify
 from .registry import Registry
@@ -21,9 +22,9 @@ from .report import Facts, Simulation
 
 Gateway = Callable[[str, dict[str, Any]], dict[str, Any]]
 
-# Measured 2026-11-17: the public RPC answers eth_call 127 blocks back and
-# "missing trie node" at 128 (matches reexec=128).
-STATE_WINDOW_BLOCKS = 127
+# The public RPC keeps historical state for a short window (measured 2026-11-17: 127 blocks, 10 to 31 min;
+# 2026-12-17: 326 to 396 blocks, 28 to 30 min); why it changed is not known. Nothing here predicts it
+# from the block age: the simulation and trace answers themselves say whether the state was still there.
 
 _REVERT_KIND = {
     "standard_error": "error_string",
@@ -111,11 +112,13 @@ def collect(
     chain_id: int,
     rpc: Rpc | None = None,
     explorer: Explorer | None = None,
-    head: int | None = None,
     explorer_detail: dict[str, Any] | None = None,
     raw_transaction: dict[str, Any] | None = None,
-    state_window: int = STATE_WINDOW_BLOCKS,
+    call_trace: dict[str, Any] | None = None,
 ) -> tuple[Facts, Verdict]:
+    """``call_trace``: the trace part read earlier with ``read_trace`` (the explain job reads every trace
+    right after the scan, before any model turn, because the RPC keeps the state only for a short window);
+    when it is not given and ``rpc`` is, the trace is read here."""
     calls: list[dict[str, Any]] = []
     tx_result = _call(gateway, calls, "blockchain.inspect", {"action": "transaction", "transaction_hash": tx_hash})
     if not tx_result.get("ok"):
@@ -184,10 +187,8 @@ def collect(
             facts.decoded_by = "local"
 
     error_abis = registry.errors[:40]
-    if head is None and rpc is not None:
-        head = rpc.head()
-    if head is not None and head - block_number > state_window:
-        facts.notes.append(f"The failure is {head - block_number} blocks old; the public RPC keeps state for about {state_window} blocks.")
+    # First, while the state may still be kept: the trace needs the same window as the simulations.
+    facts.trace = _checked(call_trace) if call_trace is not None else _trace(rpc, tx_hash, facts, registry)
     reverts: list[dict[str, Any] | None] = []
     before = str(block_number - 1)
     sim, revert = _simulate(gateway, calls, rpc, tx, before, error_abis)
@@ -231,6 +232,51 @@ def collect(
         gas_limit=gas_limit,
     )
     return facts, verdict
+
+
+_TRACE_SCHEMA: dict[str, Any] | None = None
+
+
+def _checked(part: Any) -> dict[str, Any]:
+    """The trace part only if it fits the schema; otherwise an rpc_error part, so a strange trace can
+    never make a report invalid."""
+    global _TRACE_SCHEMA
+    try:
+        if _TRACE_SCHEMA is None:
+            _TRACE_SCHEMA = schema.load_schema()["properties"]["evidence"]["properties"]["trace"]
+        if isinstance(part, dict) and not schema.validate(part, _TRACE_SCHEMA):
+            return part
+    except Exception:  # noqa: BLE001
+        pass
+    return trace.failed("the trace part did not fit the report schema")
+
+
+def _trace(rpc: Rpc | None, tx_hash: str, facts: Facts, registry: Registry) -> dict[str, Any]:
+    """The call trace part of the report. A trace failure never fails the report."""
+    if rpc is None or not callable(getattr(rpc, "call_bounded", None)):
+        return trace.not_attempted()
+    try:
+        return _checked(trace.trace_failure(
+            rpc, tx_hash, tx_from=facts.from_address, tx_to=facts.to_address,
+            tx_input=facts.input_data, registry=registry,
+        ))
+    except Exception as exc:  # noqa: BLE001
+        return trace.failed(exc)
+
+
+def read_trace(rpc: Rpc, tx_hash: str, registry: Registry) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """Read one failure's transaction and call trace early. Returns (raw transaction or None, trace part)."""
+    try:
+        raw = rpc.call("eth_getTransactionByHash", [tx_hash])
+        if not isinstance(raw, dict):
+            return None, trace.failed("transaction not found")
+        part = trace.trace_failure(
+            rpc, tx_hash, tx_from=str(raw.get("from") or ""), tx_to=raw.get("to"),
+            tx_input=str(raw.get("input") or "0x"), registry=registry,
+        )
+        return raw, _checked(part)
+    except Exception as exc:  # noqa: BLE001
+        return None, trace.failed(exc)
 
 
 def _normalize(value: Any) -> Any:

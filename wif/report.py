@@ -58,6 +58,7 @@ class Facts:
     explorer_url: str | None = None
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    trace: dict[str, Any] | None = None  # wif/trace.py; None only for facts built without collect()
 
 
 @dataclass
@@ -106,17 +107,17 @@ def state_check(simulations: list[Simulation], reference: str | None) -> str:
 STATE_WORDING = {
     "confirmed_at_block": "Re-running the call on the state just before its block gave the same revert, which confirms the cause.",
     "different_revert_at_block": "Re-running the call on the state just before its block reverted with a different reason, so the recorded reason is not confirmed by the re-run.",
-    "succeeded_before_block": "Re-running the call on the state just before its block succeeded, so something inside its own block made it fail: most likely an earlier transaction in that block, or the new block's time or number. Which one is not shown, because the public RPC has no trace methods.",
+    "succeeded_before_block": "Re-running the call on the state just before its block succeeded, so something inside its own block made it fail: most likely an earlier transaction in that block, or the new block's time or number. Which one is not shown: a trace shows only this transaction's own calls.",
     "same_revert_at_latest": "Re-running the call now gives the same revert, so the condition still holds today; that it was also the cause then is inferred from the matching revert text.",
     "different_revert_at_latest": "Re-running the call now fails for a different reason, so the original condition is not confirmed.",
     "cleared_at_latest": "The same call would succeed now, so the condition has cleared.",
-    "state_pruned": "The public RPC no longer keeps the state at the failure's block, and the call was not re-run now.",
+    "state_pruned": "The public RPC no longer keeps the state at the failure's block (it keeps a window of about 10 to 30 minutes), and the call was not re-run now.",
     "rpc_unavailable": "The re-simulation could not run because the RPC call failed.",
     "not_attempted": "No re-simulation was attempted.",
 }
 
 _AT_BLOCK_FIRST = {
-    "state_missing": "The state at the failure's block is no longer kept by the public RPC.",
+    "state_missing": "The state at the failure's block is no longer kept by the public RPC (it keeps a window of about 10 to 30 minutes).",
     "rpc_error": "The re-simulation at the failure's block failed with an RPC error, so the state there was not read.",
 }
 
@@ -136,6 +137,53 @@ RACE_WHAT_TO_DO = (
     "Nobody needs to act for this one failure: the call would have passed on the state before its block. "
     "If it keeps happening, the sender's software should re-read the state right before sending."
 )
+
+
+def _frame_label(frame: dict[str, Any]) -> str:
+    """A plain label for one traced frame: the registry's names where known, else the raw values. A
+    contract name from the registry is inferred, as on the top line."""
+    name = frame.get("contract_name")
+    where = f"{name} (inferred)" if name else (frame.get("precompile") or frame.get("to") or "a new contract")
+    what = frame.get("method") or frame.get("selector")
+    return f"{frame.get('type')} to {where}" + (f" ({what})" if what else "")
+
+
+def trace_limits(trace: dict[str, Any] | None) -> list[str]:
+    """Plain sentences on what the call trace showed and what it could not show."""
+    state = (trace or {}).get("state", "not_attempted")
+    if state == "state_not_kept":
+        return ["The public RPC no longer keeps the state needed to trace this transaction (it keeps a window of about 10 to 30 minutes), so an inner call that reverted is not identified."]
+    if state == "rpc_error":
+        note = (trace or {}).get("note") or "no reason given"
+        return [_clip(f"The call trace could not be read ({note}), so an inner call that reverted is not identified.", 300)]
+    if state != "traced":
+        return ["No call trace was read, so an inner call that reverted is not identified."]
+    out = []
+    started = trace.get("started_at")
+    if started == "top_call":
+        out.append("The call trace shows the failure started in the top-level call itself.")
+    elif started == "inner_call":
+        out.append(
+            f"Inferred from the call trace: the failure most likely started in a call {trace.get('path_length', 0) - 1} "
+            "deep, as each caller's last call returned the same revert data or also ran out of gas. A caller that "
+            "caught the failure and reverted with identical data looks the same, and why it refused is not shown."
+        )
+    elif started == "not_linked":
+        deepest = "the top-level call" if trace.get("path_length", 0) <= 1 else f"a call {trace.get('path_length', 0) - 1} deep"
+        out.append(
+            f"The call trace follows the failure to {deepest} and no deeper: a call made from there also failed, and "
+            "the trace does not show whether that failure caused it (its revert data was not passed on unchanged)."
+        )
+    else:
+        out.append("The call trace shows no error in the top-level call, so where the failure started is not shown.")
+    if trace.get("other_failed_calls"):
+        out.append(
+            f"{trace['other_failed_calls']} other inner call(s) failed, but the trace does not show that they caused "
+            "the failure (a contract can catch an inner failure and go on)."
+        )
+    if trace.get("truncated"):
+        out.append("The call trace was too long to read in full, so the count of other failed calls is a lower bound.")
+    return out
 
 
 def _clip(text: str | None, limit: int) -> str | None:
@@ -262,8 +310,8 @@ def build_report(
         limits.append("The method ID matches no published ABI we hold, so the call is shown as a raw ID and its arguments are not decoded.")
     if facts.contract_name:
         limits.append("The contract name is inferred from matching method IDs; no protocol contract on this chain is verified on the explorer.")
-    limits.append("Only the top-level call is examined; the public RPC offers no trace methods, so an inner call that reverted is not identified.")
     limits.extend(note[:300] for note in facts.notes)
+    limits.extend(trace_limits(facts.trace))
     limits = limits[:10]
 
     return {
@@ -299,6 +347,7 @@ def build_report(
             "simulations": [{**s.as_dict(), "reason": _clip(s.reason, 500)} for s in facts.simulations],
             "explorer_url": facts.explorer_url,
             "tool_calls": facts.tool_calls,
+            **({"trace": facts.trace} if facts.trace is not None else {}),
         },
         "action": {"who": who, "who_address": who_address, "what_to_do": what_to_do},
         "written_by": {
@@ -333,6 +382,16 @@ def to_markdown(report: dict[str, Any]) -> str:
         f"- **Written by:** {written['mode']}"
         + (f" ({md(written['provider'])}: {md(written['model'])}, {written['model_seconds']} s)" if written["model"] else ""),
     ]
+    trace = report["evidence"].get("trace")
+    if trace and trace.get("state") == "traced" and trace.get("path"):
+        steps = " > ".join(md(_frame_label(f)) for f in trace["path"])
+        end = trace["path"][-1]
+        why = end.get("reason") or end.get("error")
+        label = {"top_call": "Where it started", "inner_call": "Where it most likely started"}.get(
+            trace.get("started_at"), "Traced as far as")
+        lines.append(f"- **{label}:** {steps}" + (f": {md(why)}" if why else ""))
+    elif trace:
+        lines.append(f"- **Call trace:** {md(trace.get('state'))}")
     if call["arguments"]:
         rendered = ", ".join(f"{a['name']}={a['value']}" for a in call["arguments"])
         lines.append(f"- **Arguments:** {md(rendered[:600])}")

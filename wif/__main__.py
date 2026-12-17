@@ -86,6 +86,10 @@ def explain(args: argparse.Namespace) -> int:
         hashes = [r["transactionHash"].lower() for r in receipts]
     hashes = hashes[: args.max_failures]
     print(f"head {head}; {len(hashes)} failed transactions to explain; scan {scan}")
+    # Read every call trace now: the RPC keeps the state for 10 to 30 minutes, and the model turns
+    # below can take longer than that for the later transactions.
+    early = {tx_hash: pipeline.read_trace(rpc, tx_hash, registry) for tx_hash in hashes}
+    print("traces:", {tx_hash[:10]: part["state"] for tx_hash, (_, part) in early.items()})
 
     config_path, settings = omconfig.build(args.provider, args.model or None, work, model_timeout=int(args.model_timeout))
     gateway = RuntimeGateway(config_path)
@@ -97,12 +101,16 @@ def explain(args: argparse.Namespace) -> int:
             print(logmark.line("RECORD", nonce, {"tx_hash": tx_hash, **record}))
 
     try:
+        # Every failure's facts (the block N-1 re-simulation included) are collected before any model
+        # turn, for the same reason as the traces above: the state window is shorter than the turns.
+        collected = []
         for index, tx_hash in enumerate(hashes):
             print(f"--- {tx_hash}")
             try:
                 facts, verdict = pipeline.collect(
                     tx_hash, gateway=gateway, registry=registry, chain_id=omconfig.CORTENSOR_CHAIN_ID,
-                    rpc=rpc, explorer=explorer, head=head,
+                    rpc=rpc, explorer=explorer,
+                    raw_transaction=early[tx_hash][0], call_trace=early[tx_hash][1],
                 )
             except pipeline.CollectError as exc:
                 problems.append(f"{tx_hash}: {exc}")
@@ -111,6 +119,9 @@ def explain(args: argparse.Namespace) -> int:
             finally:
                 print_records(tx_hash, gateway.records[printed:])
                 printed = len(gateway.records)
+            collected.append((index, tx_hash, facts, verdict))
+        for index, tx_hash, facts, verdict in collected:
+            print(f"--- model turn {tx_hash}")
             model_verdict, model_error, seconds, model_calls, outside = (None, None, None, [], [])
             if not args.no_model:
                 stored: list[dict] = []
@@ -163,7 +174,8 @@ def explain(args: argparse.Namespace) -> int:
         print(marked)
     step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if step_summary:
-        with open(step_summary, "a", encoding="utf-8") as handle:
+        # errors="replace": chain text that is not valid UTF-8 (a lone surrogate) must not fail the run.
+        with open(step_summary, "a", encoding="utf-8", errors="replace") as handle:
             handle.write(f"## Why It Failed: {len(reports)} reports\n\n")
             handle.write(f"Kill check: **{kill['status']}** ({kill['reason']})\n\n")
             for report in reports:

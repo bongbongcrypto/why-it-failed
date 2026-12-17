@@ -6,7 +6,9 @@ the only RPC methods called are listed in ``READ_METHODS``.
 
 from __future__ import annotations
 
+import http.client
 import json
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -23,6 +25,8 @@ READ_METHODS = frozenset(
         "eth_getBalance",
         "eth_call",
         "eth_getBlockByNumber",
+        # Read-only: replays a mined transaction on the node; used only through ``call_bounded``.
+        "debug_traceTransaction",
     }
 )
 
@@ -77,6 +81,70 @@ class Rpc:
         if method not in READ_METHODS:
             raise ValueError(f"{method} is not a read method")
         reply = self._post({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+        if "error" in reply:
+            raise RpcError(method, reply["error"])
+        return reply.get("result")
+
+    def call_bounded(self, method: str, params: list[Any], *, max_bytes: int, timeout: float) -> Any:
+        """One request with no retry that reads at most ``max_bytes`` of the reply within ``timeout``
+        seconds of wall clock in total. Anything it cannot read comes back as an RpcError.
+
+        A socket timeout applies to each read separately, so a server that sends one byte at a time
+        (headers or body) could hold a plain read far longer. The request therefore runs in a daemon
+        worker thread that the caller waits for only until the deadline. While it reads the body the worker
+        checks the deadline between reads and stops on its own; a worker still waiting for trickled headers
+        inside ``urlopen`` is left to end with the server or the process (it is a daemon thread)."""
+        if method not in READ_METHODS:
+            raise ValueError(f"{method} is not a read method")
+        body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+        request = urllib.request.Request(
+            self.url,
+            data=body,
+            headers={"Content-Type": "application/json", "User-Agent": USER_AGENT},
+        )
+        deadline = time.monotonic() + timeout
+        late = {"message": f"reply not complete within {timeout:g} s"}
+        outcome: dict[str, Any] = {}
+
+        def read() -> None:
+            chunks: list[bytes] = []
+            size = 0
+            try:
+                with urllib.request.urlopen(request, timeout=timeout) as response:
+                    while True:
+                        if time.monotonic() > deadline:
+                            raise RpcError(method, dict(late))
+                        # read1 returns what has arrived (one socket read), not a full 64 KB.
+                        chunk = response.read1(65_536)
+                        if not chunk:
+                            break
+                        size += len(chunk)
+                        if size > max_bytes:
+                            raise RpcError(method, {"message": f"reply larger than {max_bytes} bytes; not read"})
+                        chunks.append(chunk)
+                outcome["body"] = b"".join(chunks)
+            except RpcError as exc:
+                outcome["error"] = exc
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError, http.client.HTTPException) as exc:
+                outcome["error"] = RpcError("transport", str(exc)[:200])
+            except Exception as exc:  # noqa: BLE001 - nothing but RpcError leaves this method
+                outcome["error"] = RpcError("transport", f"read failed: {type(exc).__name__}")
+
+        worker = threading.Thread(target=read, name="call_bounded", daemon=True)
+        worker.start()
+        worker.join(max(0.0, deadline - time.monotonic()))
+        if worker.is_alive() or not outcome:
+            raise RpcError(method, dict(late))
+        if "error" in outcome:
+            raise outcome["error"]
+        try:
+            reply = json.loads(outcome["body"])
+        except RecursionError:
+            raise RpcError(method, {"message": "reply nested too deeply to read"}) from None
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise RpcError(method, {"message": "reply is not JSON"}) from None
+        if not isinstance(reply, dict):
+            raise RpcError(method, {"message": "reply is not a JSON-RPC object"})
         if "error" in reply:
             raise RpcError(method, reply["error"])
         return reply.get("result")

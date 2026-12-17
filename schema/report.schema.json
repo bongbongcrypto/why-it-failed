@@ -106,6 +106,44 @@
               "by": {"enum": ["pipeline", "model"]}
             }
           }
+        },
+        "trace": {
+          "description": "Optional (reports archived before it existed have none): where the failure started, from the public RPC's call trace read by our own client (wif/trace.py).",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "via", "note", "started_at", "path", "path_length", "frames_read", "truncated", "other_failed_calls"],
+          "properties": {
+            "state": {"enum": ["traced", "state_not_kept", "rpc_error", "not_attempted"]},
+            "via": {"type": ["string", "null"], "maxLength": 80},
+            "note": {"type": ["string", "null"], "maxLength": 200},
+            "started_at": {"enum": ["top_call", "inner_call", "not_linked", "not_shown", null]},
+            "path": {
+              "type": "array",
+              "maxItems": 12,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["depth", "type", "from", "to", "selector", "method", "contract_name", "precompile", "error", "reason", "link"],
+                "properties": {
+                  "depth": {"type": "integer", "minimum": 0, "maximum": 1100},
+                  "type": {"enum": ["CALL", "STATICCALL", "DELEGATECALL", "CALLCODE", "CREATE", "CREATE2", "SELFDESTRUCT", "OTHER"]},
+                  "from": {"type": ["string", "null"], "pattern": "^0x[0-9a-f]{40}$"},
+                  "to": {"type": ["string", "null"], "pattern": "^0x[0-9a-f]{40}$"},
+                  "selector": {"type": ["string", "null"], "pattern": "^0x[0-9a-f]{8}$"},
+                  "method": {"type": ["string", "null"], "minLength": 1, "maxLength": 100},
+                  "contract_name": {"type": ["string", "null"], "maxLength": 100},
+                  "precompile": {"type": ["string", "null"], "maxLength": 40},
+                  "error": {"type": ["string", "null"], "maxLength": 100},
+                  "reason": {"type": ["string", "null"], "maxLength": 200},
+                  "link": {"enum": ["top", "same_revert_data", "out_of_gas_passed_up"]}
+                }
+              }
+            },
+            "path_length": {"type": "integer", "minimum": 0, "maximum": 1101},
+            "frames_read": {"type": "integer", "minimum": 0, "maximum": 5000},
+            "truncated": {"type": "boolean"},
+            "other_failed_calls": {"type": "integer", "minimum": 0}
+          }
         }
       }
     },

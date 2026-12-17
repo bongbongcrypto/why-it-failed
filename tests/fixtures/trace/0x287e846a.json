@@ -1,0 +1,94 @@
+{
+ "source": "real",
+ "captured_at": "2026-12-17T00:07:59Z",
+ "captured_head": 3377544,
+ "chain_id": 4485770,
+ "tx_hash": "0x287e846a51bb6f01dab72eb59273debbd02b7d57534ebb80fd7156a7b7449427",
+ "block_number": 3377363,
+ "age_blocks": 181,
+ "transaction": {
+  "from": "0x81a1fcd75d3ceb240011a3e8cfb04c2455aa6d1d",
+  "to": "0xb9de2aa9b1e7f5615906e2ba1f9cdbf0b3edf175",
+  "input": "0x4aa2289f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "gas": "0xe4e1c0",
+  "value": "0x0"
+ },
+ "receipt": {
+  "status": "0x0",
+  "gasUsed": "0xf375"
+ },
+ "request": {
+  "method": "debug_traceTransaction",
+  "params": [
+   "0x287e846a51bb6f01dab72eb59273debbd02b7d57534ebb80fd7156a7b7449427",
+   {
+    "tracer": "callTracer",
+    "timeout": "5s"
+   }
+  ]
+ },
+ "reply": {
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+   "beforeEVMTransfers": [
+    {
+     "purpose": "feePayment",
+     "from": "0x81a1FCD75D3ceB240011A3E8cfB04c2455Aa6D1D",
+     "to": null,
+     "value": "0x5543df729c000"
+    }
+   ],
+   "afterEVMTransfers": [
+    {
+     "purpose": "gasRefund",
+     "from": null,
+     "to": "0x81a1FCD75D3ceB240011A3E8cfB04c2455Aa6D1D",
+     "value": "0x54e92d936eb00"
+    },
+    {
+     "purpose": "feeCollection",
+     "from": null,
+     "to": "0xcBdC2E30De8e960fb1c17941F3Fd33461b4f4822",
+     "value": "0x5ab1df2d500"
+    },
+    {
+     "purpose": "feeCollection",
+     "from": null,
+     "to": "0xa4B00000000000000000000000000000000000F6",
+     "value": "0x0"
+    }
+   ],
+   "from": "0x81a1fcd75d3ceb240011a3e8cfb04c2455aa6d1d",
+   "gas": "0xe4e1c0",
+   "gasUsed": "0xf375",
+   "to": "0xb9de2aa9b1e7f5615906e2ba1f9cdbf0b3edf175",
+   "input": "0x4aa2289f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+   "output": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000024436f676e69746976654c6576656c3a20496e76616c6964206e6f6465206164647265737300000000000000000000000000000000000000000000000000000000",
+   "error": "execution reverted",
+   "revertReason": "CognitiveLevel: Invalid node address",
+   "calls": [
+    {
+     "from": "0xb9de2aa9b1e7f5615906e2ba1f9cdbf0b3edf175",
+     "gas": "0xe0ddf5",
+     "gasUsed": "0x58e0",
+     "to": "0x97ceaf9bf9f9e36ab5d40b9f39f6f4f6aa82e931",
+     "input": "0xcd689e5300000000000000000000000081a1fcd75d3ceb240011a3e8cfb04c2455aa6d1d",
+     "output": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "type": "STATICCALL"
+    },
+    {
+     "from": "0xb9de2aa9b1e7f5615906e2ba1f9cdbf0b3edf175",
+     "gas": "0xe06a6e",
+     "gasUsed": "0xa1f",
+     "to": "0x35b608e9c28b07ed9ae8760ad25a5efe84f5f963",
+     "input": "0x1ec0978d00000000000000000000000081a1fcd75d3ceb240011a3e8cfb04c2455aa6d1d",
+     "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+     "type": "STATICCALL"
+    }
+   ],
+   "value": "0x0",
+   "type": "CALL"
+  }
+ }
+}

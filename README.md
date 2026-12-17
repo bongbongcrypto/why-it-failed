@@ -13,7 +13,11 @@ agent may claim are in [SPEC.md](SPEC.md).
 2. **Collect facts with OpenMinion's blockchain tools** on the explicit network (`rpc_url` + `chain_id`
    4485770, writes disabled, no signer): `blockchain.inspect` for the transaction and receipt,
    `blockchain.debug` to decode the calldata with the ABI from the local registry and to re-simulate the
-   call before its block and at `latest`. The explorer gives the decoded revert text.
+   call before its block and at `latest`. The explorer gives the decoded revert text. While the public RPC
+   still keeps the state (a short recent window, about 10 to 30 minutes when measured), our own read-only client also reads the call trace
+   (`debug_traceTransaction` with the `callTracer`) to show where inside the transaction the failure most
+   likely started, inferred from revert data passed up unchanged (`wif/trace.py`, SPEC.md section 3a). All
+   traces and facts are read before the first model turn.
 3. **Classify** with fixed rules (`wif/classify.py`): one cause class per failure, or `unknown`.
 4. **Model turn.** An OpenMinion `Agent` limited to `blockchain.inspect` and `blockchain.debug`, with typed
    output, reads the evidence, checks it with the tools, and writes who must act and what to do. A prose
@@ -55,7 +59,8 @@ Everything runs in GitHub Actions; nothing needs installing locally.
   Blockscout instance and returns it decoded). This project adds the method name, the arguments, the
   re-simulation, the cause class and who must act.
 - Transaction debuggers for public chains (simulation and trace viewers) do this with traces on chains
-  they support; chain 4485770 offers no trace methods, so this agent works from the top-level call.
+  they support. The public RPC of chain 4485770 answers `debug_traceTransaction` only for about the last half
+  hour, so this agent reads the call trace when it can and otherwise works from the top-level call.
 - Method names: ABI files from the community conomo-bot in `cortensor/community-projects` (MIT), see
   `abi/cortensor/`.
 - OpenMinion (Apache-2.0) is used as published on PyPI, pinned by hash.

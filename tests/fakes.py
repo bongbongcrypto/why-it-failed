@@ -112,5 +112,14 @@ class FakeRpc:
             raise RpcError(method, {"code": -32000, "message": "missing trie node 00 (path ) state 0x00 is not available"})
         raise AssertionError(f"unexpected rpc {method}")
 
+    def call_bounded(self, method: str, params: list[Any], *, max_bytes: int, timeout: float) -> Any:
+        """The trace read. The 2026-11-17 fixtures are long past the state window, so by default the
+        recorded answer of the real RPC for an old transaction is given (tests/fixtures/trace/errors.json)."""
+        if method != "debug_traceTransaction":
+            raise AssertionError(f"unexpected bounded rpc {method}")
+        if "trace_result" in self.fixture:
+            return self.fixture["trace_result"]
+        raise RpcError(method, {"code": -32000, "message": "required historical state unavailable (reexec=128)"})
+
     def head(self) -> int:
         return int(self.fixture["captured_head"])

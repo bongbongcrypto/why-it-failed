@@ -1,0 +1,30 @@
+{
+ "source": "real",
+ "captured_at": "2026-12-17T00:07:59Z",
+ "captured_head": 3377544,
+ "chain_id": 4485770,
+ "state_gone": {
+  "tx_hash": "0x8b31a892c3a06b261516f6a6b370132415798827a2d6fb8b4129064b06fb0211",
+  "block_number": 2840984,
+  "age_blocks": 536560,
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "error": {
+    "code": -32000,
+    "message": "required historical state unavailable (reexec=128)"
+   }
+  }
+ },
+ "not_found": {
+  "tx_hash": "0x1111111111111111111111111111111111111111111111111111111111111111",
+  "reply": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "error": {
+    "code": -32000,
+    "message": "transaction not found"
+   }
+  }
+ }
+}
