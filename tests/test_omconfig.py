@@ -42,7 +42,7 @@ class BlockchainTest(unittest.TestCase):
         })
 
     def test_unknown_provider_is_refused(self):
-        self.assertEqual(omconfig.provider_settings("groq", None)["model"], "llama-3.3-70b-versatile")
+        self.assertEqual(omconfig.provider_settings("groq", None)["model"], "openai/gpt-oss-20b")
         with self.assertRaises(SystemExit) as caught:
             omconfig.provider_settings("openai-paid", None)
         self.assertEqual(str(caught.exception), "unknown provider 'openai-paid'; choose one of ['cortensor-portal', 'gemini', 'groq', 'local']")
