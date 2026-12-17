@@ -7,9 +7,11 @@ the page when it cannot; the build refuses a page that is flagged.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 from html import escape as esc
+from pathlib import Path
 from typing import Any
 
 from . import inputs
@@ -140,7 +142,7 @@ def scene1(data: dict[str, Any]) -> list[dict[str, Any]]:
                 + f'<tr class="note"{vis}><td></td><td class="v">Why? Who has to do what?</td></tr>'
                 + _kv("Gas used", f'{gas["used"]:,} of {gas["limit"]:,}') + '</table>')
     return [
-        {"scene": 1, "name": "The problem", "body": title, "seconds": 5, "caption": "Why It Failed: an OpenMinion agent for failed transactions on Cortensor's chain."},
+        {"scene": 1, "name": "The problem", "body": title, "seconds": 8, "caption": "Why It Failed: an OpenMinion agent for failed transactions on Cortensor's chain."},
         {"scene": 1, "name": "The problem", "body": table(False), "seconds": 8,
          "caption": "What the explorer gives for this failed transaction: a raw method ID and an error text."},
         {"scene": 1, "name": "The problem", "body": table(True), "seconds": 8,
@@ -164,6 +166,28 @@ def _timeline_html(data: dict[str, Any], shown: int) -> str:
     return "".join(out)
 
 
+CAPTURES = (
+    ("1-steps", 7, "The real run on GitHub Actions: it scans 40 blocks and takes the newest failed transaction."),
+    ("2-model-turn", 9, "The replay reverts with the same error. Then the model's turn starts, with its own blockchain.inspect call."),
+    ("3-report", 8, "After about nine minutes of model time, the report is printed: the call, decoded, with its arguments."),
+    ("4-answer", 10, "And what the model wrote: the sender must act, and what to do. The log names the model and its time."),
+)
+
+
+def _captures(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Screen captures of this very run's log page, if ``video/captures/<run id>`` has them."""
+    folder = Path(__file__).resolve().parent / "captures" / str(data["run"]["id"])
+    out = []
+    for name, seconds, caption in CAPTURES:
+        path = folder / f"{name}.png"
+        if not path.exists():
+            continue
+        image = base64.b64encode(path.read_bytes()).decode("ascii")
+        out.append({"scene": 2, "name": "The agent run", "seconds": seconds, "caption": caption,
+                    "body": f'<img alt="" style="display:block;width:1760px;height:775px" src="data:image/png;base64,{image}">'})
+    return out
+
+
 def scene2(data: dict[str, Any]) -> list[dict[str, Any]]:
     run, c, s = data["run"], data["counts"], data["summary"]
     model = "no model (no_model run)" if s.get("no_model") else f'{s.get("provider")} / {s.get("model")}'
@@ -172,14 +196,14 @@ def scene2(data: dict[str, Any]) -> list[dict[str, Any]]:
     n = len(data["rows"])
     marks = [max(1, round(n * k / 4)) for k in (1, 2, 3, 4)]
     caps = [
-        "The agent run. Every time shown comes from the Actions log or the agent's message store.",
+        "The same run step by step. Times come from the Actions log and the agent's message store.",
         "First the pipeline reads the facts with OpenMinion's blockchain tools. The replay fails the same way.",
-        "Then the model gets the evidence, checks the receipt itself, and answers. Long waits are cut and stated.",
+        "Then the model must call the receipt tool itself before it answers. Long waits are cut and stated.",
         "The answer is published as the report only after it passes the claim check." if not data["rehearsal_reasons"]
         else "Rehearsal input: this run had no model, so the pipeline alone made these calls.",
     ]
     secs = [6, 6, 7, 8]
-    out = []
+    out = _captures(data)
     for k in range(4):
         body = (f'<div class="facts"><span class="nw">{esc(facts)}</span></div>' + _timeline_html(data, marks[k])
                 + f'<div class="sum fit" data-min="22">{esc(foot)}</div>')
@@ -199,7 +223,7 @@ def scene3(data: dict[str, Any]) -> list[dict[str, Any]]:
     sims = " &middot; ".join(f'block {esc(str(s["block"]))}: <span class="m">{esc(s["outcome"])}</span>'
                        + (f' ({esc(s["reason"])})' if s.get("reason") else "") for s in ev["simulations"])
     sure = STATE_CHECK.get(ev["state_check"], ev["state_check"])
-    limit = r["limits"][0] if r["limits"] else ""
+    limit = r["limits"][min(1, len(r["limits"]) - 1)] if r["limits"] else ""  # limits[0] only repeats the state check
     who = WHO.get(act["who"], act["who"]) + (f' ({act["who_address"]})' if act.get("who_address") else "")
     secs = [
         ("1", "Which call failed", f'<div class="fit" data-min="22" style="height:156px">{head}<br><span class="m">{arg_html}</span></div>'),
@@ -213,7 +237,7 @@ def scene3(data: dict[str, Any]) -> list[dict[str, Any]]:
               else f'Written by: model {w.get("model")} via {w.get("provider")}, {w.get("model_seconds")} s of model time')
     caps = ["1. Which call failed: the method name and arguments, decoded from the transaction's calldata with a matching ABI from the local registry.",
             "2. Why: the revert text, and the cause class that a fixed rule assigned.",
-            "3. How sure: what the re-simulations showed, and what this report says it cannot know.",
+            "3. How sure: what happened when the call was run again, and what stays an inference.",
             "4. Who must act, and one concrete next step."]
     out = []
     for k in range(4):
@@ -232,7 +256,7 @@ def scene4(data: dict[str, Any]) -> list[dict[str, Any]]:
     version = fl.get("Version", "")
 
     def field(name: str, whole: bool = True) -> str:
-        text = re.sub(r"\s*\(see [A-Z]{2,3}-\d+\)", "", fl.get(name, ""))
+        text = re.sub(r"\s*\((?:see )?[A-Z]{2,3}-\d+\)", "", fl.get(name, ""))
         text = text if whole else inputs.first_sentence(text)
         return esc(text[:1].upper() + text[1:])
     top = (f'<div class="lab">Found in OpenMinion \u00b7 {esc(f["id"])} \u00b7 from docs/BUILDING-BLOCKS-TESTED.md</div>'
@@ -251,9 +275,9 @@ def scene4(data: dict[str, Any]) -> list[dict[str, Any]]:
               f'<div><div class="lab" style="margin-bottom:12px">repro/pruned_block.py on OpenMinion 0.1.27</div>'
               f'<div class="ev fit" data-min="20" style="height:430px">{rows}</div></div></div>')
     return [
-        {"scene": 4, "name": "What we found in OpenMinion", "body": first, "seconds": 9,
+        {"scene": 4, "name": "What we found in OpenMinion", "body": first, "seconds": 18,
          "caption": "Building this agent on OpenMinion 0.1.22 showed one gap in its blockchain debug tool."},
-        {"scene": 4, "name": "What we found in OpenMinion", "body": second, "seconds": 13,
+        {"scene": 4, "name": "What we found in OpenMinion", "body": second, "seconds": 18,
          "caption": "The same call, three situations: a pruned block and a dead RPC give the agent the same answer."},
     ]
 
@@ -276,9 +300,9 @@ def scene5(data: dict[str, Any]) -> list[dict[str, Any]]:
     end = (f'<h1 style="font-size:150px">Why it failed</h1><div class="sub fit" style="height:150px;font-size:44px">{esc(rd["intro"])}</div>'
            f'<div class="ev" style="margin-top:50px">Repository: {esc(repo)}<br>Run shown: {esc(data["run"]["url"])}<br>Report file on the data branch: reports/{esc(data["report"]["tx_hash"])}.json</div>')
     return [
-        {"scene": 5, "name": "How to run it", "body": first, "seconds": 13,
+        {"scene": 5, "name": "How to run it", "body": first, "seconds": 24,
          "caption": "Run it from GitHub Actions: nothing to install. The hosted model needs one API key."},
-        {"scene": 5, "name": "How to run it", "body": end, "seconds": 8,
+        {"scene": 5, "name": "How to run it", "body": end, "seconds": 12,
          "caption": "Why It Failed: which call failed, with which arguments, why, and who must act."},
     ]
 

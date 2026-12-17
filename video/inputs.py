@@ -39,8 +39,9 @@ def _iso(text: str | None) -> datetime | None:
     if not text:
         return None
     try:
-        return datetime.strptime(str(text)[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc)
-    except ValueError:
+        base, fraction = re.match(r"(.{19})(?:\.(\d+))?", str(text)).groups()
+        return _moment(base, fraction)
+    except (ValueError, AttributeError):
         return None
 
 

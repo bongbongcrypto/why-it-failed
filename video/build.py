@@ -73,8 +73,8 @@ def main() -> int:
 
     states = scenes.all_states(data)
     total = sum(s["seconds"] for s in states)
-    if not 90 <= total <= 120:
-        print(f"duration {total} s is outside 90 to 120 s", file=sys.stderr)
+    if not 60 <= total <= 290:
+        print(f"duration {total} s is outside 60 to 290 s", file=sys.stderr)
         return 3
     out = args.out or Path(tempfile.mkdtemp(prefix="wif-video-"))
     pages, stills = out / "pages", out / "stills"

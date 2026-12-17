@@ -1,6 +1,6 @@
 # Demo video generator
 
-Builds the 1 to 5 minute demo video (about 110 s, 1920x1080, 30 fps, H.264, burned-in English captions, no
+Builds the 1 to 5 minute demo video (about 3 minutes, 1920x1080, 30 fps, H.264, burned-in English captions, no
 voice, no music) from files. Nothing on screen is typed in by hand except the captions and fixed labels.
 
 ## Inputs
@@ -16,7 +16,7 @@ voice, no music) from files. Nothing on screen is typed in by hand except the ca
 ## Scenes
 
 1. The problem: one failed transaction as the explorer shows it (raw method ID, error text).
-2. The agent run: the tool calls of the pipeline (log time) and of the model (time in the agent's message store).
+2. The agent run: screen captures of the run's own GitHub log page (`video/captures/<run id>/`, if present), then the tool calls of the pipeline (log time) and of the model (time in the agent's message store).
    Every gap over 5 s is replaced by a row that states its length; more than 14 rows are cut to a stated row.
 3. The report: which call failed and with which arguments, why, how sure, who must act and what to do.
 4. What we found in OpenMinion.
